@@ -1,24 +1,40 @@
 #!/bin/bash
-set -e # Exit immediately if a command exits with a non-zero status
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR"
 
 # Set Defaults
 BUILD_TYPE="debug"
-CARGO_ARGS=""
 TARGET_DIR="debug"
+HAS_RELEASE=0
+CARGO_ARGS=("--locked")
 
 # Parse Arguments
-if [[ "$1" == "release" || "$1" == "--release" ]]; then
-    BUILD_TYPE="release"
-    CARGO_ARGS="--release"
-    TARGET_DIR="release"
-fi
+for arg in "$@"; do
+    case "$arg" in
+        release|--release)
+            BUILD_TYPE="release"
+            TARGET_DIR="release"
+            if [[ "$HAS_RELEASE" -eq 0 ]]; then
+                HAS_RELEASE=1
+                CARGO_ARGS+=("--release")
+            fi
+            ;;
+        --locked)
+            ;;
+        *)
+            CARGO_ARGS+=("$arg")
+            ;;
+    esac
+done
 
 echo "==================================================="
 echo "Building Reia's Rust Backend in $BUILD_TYPE mode..."
 echo "==================================================="
 
 # Run Cargo Build
-cargo build $CARGO_ARGS
+cargo build "${CARGO_ARGS[@]}"
 
 # Determine OS for the correct file extension
 OS_NAME=$(uname -s)
@@ -43,7 +59,7 @@ else
     ARCH_ID="$ARCH_NAME"
 fi
 
-# For local macOS testing, pretend the binary is 'universal' so it 
+# For local macOS testing, pretend the binary is 'universal' so it
 # matches the reia.gdextension configuration, allowing Godot to load it.
 if [[ "$OS_ID" == "macos" ]]; then
     ARCH_ID="universal"

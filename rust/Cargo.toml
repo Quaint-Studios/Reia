@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [lib]
-crate-type = ["cdylib"] # Compile this crate to a dynamic C library.
+crate-type = ["cdylib", "rlib"] # Dynamic library for Godot GDExtension and rlib for Rust tests
 
 [dependencies]
 dashmap = "6.2.1"
