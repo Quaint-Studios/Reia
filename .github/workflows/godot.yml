@@ -151,6 +151,14 @@ jobs:
           godot --headless --verbose --export-release "${{ matrix.godot_export }}" \
             "$EXPORT_DIR/${{ matrix.export_name }}/${EXPORT_NAME}.${{ matrix.ext }}"
 
+      - name: Verify exported PCK boundaries
+        env:
+          EXPORT_OUTPUT_DIR: ${{ matrix.output_dir }}
+          EXPORT_PRESET: ${{ matrix.godot_export }}
+        run: |
+          set -euo pipefail
+          python3 scripts/verify_export_pck.py "$EXPORT_PRESET" "$EXPORT_OUTPUT_DIR"
+
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
@@ -181,7 +189,7 @@ jobs:
         run: |
           mkdir -p staging_latest
           mkdir -p staging_versioned
-          
+
           # Zip build directories
           if [ -d "unzipped_artifacts/windows" ]; then
             cd unzipped_artifacts/windows && zip -r ../../staging_latest/reia-windows.zip . && cd ../..
@@ -241,7 +249,7 @@ jobs:
           AWS_DEFAULT_REGION: auto
         run: |
           CLEAN_VERSION=$(echo "${{ github.ref_name }}" | sed 's/^v//')
-          
+
           # Deploy to /releases/latest/
           aws s3 sync staging_latest/ s3://game-build/releases/latest/ \
             --endpoint-url https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com \
