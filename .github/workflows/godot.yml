@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  GODOT_VERSION: 4.6
+  GODOT_VERSION: 4.8
   EXPORT_NAME: Reia
   PROJECT_PATH: godot
   WINEPREFIX: /tmp/.wine
@@ -30,8 +30,6 @@ jobs:
   export:
     name: Export (${{ matrix.export }})
     runs-on: ${{ matrix.runner }}
-    container:
-      image: barichello/godot-ci:4.6
     strategy:
       fail-fast: false
       matrix:
@@ -84,13 +82,42 @@ jobs:
           restore-keys: |
             godot-editor-${{ env.GODOT_VERSION }}-
 
-      - name: Restore Godot export templates
+      - name: Cache Godot binary and export templates
         uses: actions/cache@v4
         with:
-          path: ~/.local/share/godot/export_templates/
-          key: godot-templates-${{ env.GODOT_VERSION }}
-          restore-keys: |
-            godot-templates-
+          path: |
+            ~/.local/bin/godot
+            ~/.local/share/godot/export_templates/${{ env.GODOT_VERSION }}.stable
+          key: godot-${{ runner.os }}-${{ env.GODOT_VERSION }}-stable
+
+      - name: Install Godot and export templates
+        run: |
+          set -euo pipefail
+          GODOT_BIN_DIR="$HOME/.local/bin"
+          TEMPLATES_DIR="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$GODOT_BIN_DIR" "$TEMPLATES_DIR" "$HOME/.config/godot"
+
+          if [ ! -x "$GODOT_BIN_DIR/godot" ]; then
+            rm -rf /tmp/godot.zip /tmp/godot-bin
+            curl -fsSL -o /tmp/godot.zip \
+              "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+            unzip -qo /tmp/godot.zip -d /tmp/godot-bin
+            mv "/tmp/godot-bin/Godot_v${GODOT_VERSION}-stable_linux.x86_64" "$GODOT_BIN_DIR/godot"
+            chmod +x "$GODOT_BIN_DIR/godot"
+            rm -rf /tmp/godot.zip /tmp/godot-bin
+          fi
+
+          if [ ! -f "$TEMPLATES_DIR/version.txt" ]; then
+            rm -rf /tmp/godot-templates.tpz /tmp/godot-templates
+            curl -fsSL -o /tmp/godot-templates.tpz \
+              "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+            unzip -qo /tmp/godot-templates.tpz -d /tmp/godot-templates
+            mv /tmp/godot-templates/templates/* "$TEMPLATES_DIR/"
+            rm -rf /tmp/godot-templates.tpz /tmp/godot-templates
+          fi
+
+          echo "$GODOT_BIN_DIR" >> "$GITHUB_PATH"
+          "$GODOT_BIN_DIR/godot" --version
 
       - name: Ensure LFS objects are present
         working-directory: ${{ github.workspace }}
@@ -110,14 +137,6 @@ jobs:
             --endpoint-url https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com \
             --exclude "*" \
             --include "*.release.*"
-
-      - name: Setup export template paths
-        run: |
-          mkdir -v -p ~/.local/share/godot/export_templates/
-          mkdir -v -p ~/.config/
-          mv /root/.config/godot ~/.config/godot || true
-          mv /root/.local/share/godot/export_templates/${GODOT_VERSION}.stable \
-             ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable || true
 
       - name: Import project assets
         run: |

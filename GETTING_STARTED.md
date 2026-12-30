@@ -21,7 +21,7 @@ Before getting started, ensure you have the following tools installed on your sy
 
 1. **Git**: Required to download the project repository.
 2. **Git LFS (Large File Storage)**: Required to download 3D models, textures, audio, and visual assets.
-3. **Godot Engine 4.x**: Download standard Godot 4.x (4.7 recommended) from [godotengine.org](https://godotengine.org).
+3. **Godot Engine 4.x**: Download standard Godot 4.x (4.8 recommended) from [godotengine.org](https://godotengine.org).
 4. **Rust Toolchain (Optional)**: Only required if you intend to modify and compile code inside the `rust/` directory.
 
 ---
