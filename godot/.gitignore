@@ -5,3 +5,6 @@
 # Security
 keys/
 **/keys/
+
+# Test reports
+reports/
