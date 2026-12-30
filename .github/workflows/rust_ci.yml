@@ -51,13 +51,13 @@ jobs:
         run: cargo fmt --check
 
       - name: Compile & Check (All Targets)
-        run: cargo check --all-targets
+        run: cargo check --locked --all-targets
 
       - name: Clippy Linter
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --locked --all-targets -- -D warnings
 
       - name: Run Tests
-        run: cargo test --all-targets
+        run: cargo test --locked --all-targets
 
       - name: Cache cargo-audit
         uses: actions/cache@v4

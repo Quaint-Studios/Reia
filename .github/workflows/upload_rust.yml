@@ -69,25 +69,25 @@ jobs:
 
       - name: Build Debug
         if: matrix.target != 'universal'
-        run: cargo build --target ${{ matrix.target }}
+        run: cargo build --locked --target ${{ matrix.target }}
 
       - name: Build Debug (macOS Universal)
         if: matrix.target == 'universal'
         run: |
-          cargo build --target x86_64-apple-darwin
-          cargo build --target aarch64-apple-darwin
+          cargo build --locked --target x86_64-apple-darwin
+          cargo build --locked --target aarch64-apple-darwin
           mkdir -p target/universal/debug
           lipo -create -output target/universal/debug/${{ matrix.prefix }}.${{ matrix.ext }} target/x86_64-apple-darwin/debug/${{ matrix.prefix }}.${{ matrix.ext }} target/aarch64-apple-darwin/debug/${{ matrix.prefix }}.${{ matrix.ext }}
 
       - name: Build Release
         if: matrix.target != 'universal'
-        run: cargo build --release --target ${{ matrix.target }}
+        run: cargo build --locked --release --target ${{ matrix.target }}
 
       - name: Build Release (macOS Universal)
         if: matrix.target == 'universal'
         run: |
-          cargo build --release --target x86_64-apple-darwin
-          cargo build --release --target aarch64-apple-darwin
+          cargo build --locked --release --target x86_64-apple-darwin
+          cargo build --locked --release --target aarch64-apple-darwin
           mkdir -p target/universal/release
           lipo -create -output target/universal/release/${{ matrix.prefix }}.${{ matrix.ext }} target/x86_64-apple-darwin/release/${{ matrix.prefix }}.${{ matrix.ext }} target/aarch64-apple-darwin/release/${{ matrix.prefix }}.${{ matrix.ext }}
 
