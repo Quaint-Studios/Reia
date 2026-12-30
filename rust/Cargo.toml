@@ -10,16 +10,24 @@ crate-type = ["cdylib"] # Compile this crate to a dynamic C library.
 dashmap = "6.2.1"
 flume = "0.12.0"
 godot = { version = "0.5.6", features = ["api-4-7"] }
-turso = { version = "0.7.2", features = ["sync"] }
-parking_lot = "0.12.5"
-quinn = "0.11.11"
-rcgen = "0.14.10" # For generating self-signed certs during local dev
+turso = { version = "0.8.4", features = ["sync"] }
+parking_lot = "0.13.0"
+quinn = { version = "0.11.12", default-features = false, features = [
+    "log",
+    "platform-verifier",
+    "runtime-tokio",
+    "rustls-aws-lc-rs",
+    "bloom",
+] }
+rcgen = { version = "0.14.12", default-features = false, features = [
+    "crypto",
+    "pem",
+    "aws_lc_rs",
+] } # For generating self-signed certs during local dev
 rkyv = "0.8.18" # Zero-copy serialization for networking
-rustls = { version = "0.23.44", features = [
-	"ring",
-] } # Required by Quinn for TLS
-serde = { version = "1.0.229", features = ["derive"] }
-thiserror = "2.0.20"
-tokio = { version = "1.53.1", features = ["full"] }
-tracing = "0.1.44"
-tracing-subscriber = "0.3.23"
+rustls = "0.23.49" # Required by Quinn for TLS
+serde = { version = "1.0.230", features = ["derive"] }
+thiserror = "2.0.27"
+tokio = { version = "1.55.1", features = ["full"] }
+tracing = "0.1.45"
+tracing-subscriber = "0.3.24"

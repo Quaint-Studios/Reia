@@ -64,13 +64,15 @@ pub async fn start_quinn_client(
     rx_out: Receiver<OutgoingPacket>,
     tx_life: Sender<LifecycleEvent>,
 ) -> Result<(), NetworkInitError> {
-    let _ = rustls::crypto::ring::default_provider().install_default();
-
     // Configure the Client to skip cert validation
-    let mut crypto = rustls::ClientConfig::builder()
-        .dangerous()
-        .with_custom_certificate_verifier(Arc::new(SkipServerVerification))
-        .with_no_client_auth();
+    let mut crypto = rustls::ClientConfig::builder_with_provider(Arc::new(
+        rustls::crypto::aws_lc_rs::default_provider(),
+    ))
+    .with_protocol_versions(&[&rustls::version::TLS13])
+    .map_err(|e| NetworkInitError::TlsConfigFailed(e.to_string()))?
+    .dangerous()
+    .with_custom_certificate_verifier(Arc::new(SkipServerVerification))
+    .with_no_client_auth();
 
     // Apply ALPN protocols directly to the rustls config
     crypto.alpn_protocols = vec![b"mmo-proto".to_vec()];

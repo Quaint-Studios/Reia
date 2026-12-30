@@ -18,9 +18,6 @@ pub async fn start_quinn_server(
     tx_life: Sender<LifecycleEvent>,
     _state: Arc<WorldState>,
 ) -> Result<(), NetworkInitError> {
-    // Explicitly install the Crypto Provider for rustls
-    let _ = rustls::crypto::ring::default_provider().install_default();
-
     // Generate dummy TLS certificate for QUIC using rcgen
     let cert = rcgen::generate_simple_self_signed(vec!["localhost".into()])
         .map_err(|e| NetworkInitError::CertGenerationFailed(e.to_string()))?;
@@ -29,10 +26,14 @@ pub async fn start_quinn_server(
     let priv_key = rustls::pki_types::PrivateKeyDer::try_from(cert.signing_key.serialize_der())
         .map_err(|e| NetworkInitError::TlsConfigFailed(e.to_string()))?;
 
-    let mut server_crypto = rustls::ServerConfig::builder()
-        .with_no_client_auth()
-        .with_single_cert(vec![cert_der], priv_key)
-        .map_err(|e| NetworkInitError::TlsConfigFailed(e.to_string()))?;
+    let mut server_crypto = rustls::ServerConfig::builder_with_provider(Arc::new(
+        rustls::crypto::aws_lc_rs::default_provider(),
+    ))
+    .with_protocol_versions(&[&rustls::version::TLS13])
+    .map_err(|e| NetworkInitError::TlsConfigFailed(e.to_string()))?
+    .with_no_client_auth()
+    .with_single_cert(vec![cert_der], priv_key)
+    .map_err(|e| NetworkInitError::TlsConfigFailed(e.to_string()))?;
 
     server_crypto.alpn_protocols = vec![b"mmo-proto".to_vec()];
 
