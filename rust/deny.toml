@@ -1,0 +1,70 @@
+# cargo-deny configuration for reia_backend
+
+[graph]
+targets = [
+    "x86_64-pc-windows-msvc",
+    "x86_64-unknown-linux-gnu",
+    "x86_64-apple-darwin",
+    "aarch64-apple-darwin",
+]
+all-features = false
+no-default-features = false
+
+[advisories]
+yanked = "deny"
+unmaintained = "workspace"
+unsound = "workspace"
+ignore = []
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+highlight = "all"
+workspace-default-features = "allow"
+external-default-features = "allow"
+allow = []
+deny = []
+skip = []
+skip-tree = []
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []
+
+[licenses]
+confidence-threshold = 0.8
+allow = [
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "MIT",
+    "Unicode-3.0",
+    "Zlib",
+]
+exceptions = [
+    # First-party crate license; third-party AGPL/GPL/SSPL crates remain denied.
+    { allow = ["AGPL-3.0-only"], crate = "reia_backend" },
+    # Godot GDExtension Rust bindings (file-level weak copyleft).
+    { allow = ["MPL-2.0"], crate = "gdextension-api" },
+    { allow = ["MPL-2.0"], crate = "godot" },
+    { allow = ["MPL-2.0"], crate = "godot-bindings" },
+    { allow = ["MPL-2.0"], crate = "godot-cell" },
+    { allow = ["MPL-2.0"], crate = "godot-codegen" },
+    { allow = ["MPL-2.0"], crate = "godot-core" },
+    { allow = ["MPL-2.0"], crate = "godot-ffi" },
+    { allow = ["MPL-2.0"], crate = "godot-macros" },
+]
+
+[[licenses.clarify]]
+crate = "cfg_block@0.1.1"
+expression = "Apache-2.0"
+license-files = [
+    { path = "LICENSE", hash = 0xc9663a1e },
+]
+
+[licenses.private]
+ignore = false
+registries = []

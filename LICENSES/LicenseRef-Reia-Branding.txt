@@ -1,0 +1,36 @@
+Reia Branding and Trademark Terms (LicenseRef-Reia-Branding)
+
+Copyright (c) Quaint Studios LLC (Tampa, FL, USA). All rights reserved.
+
+"Reia" (TM), "Quaint Studios", "Quaint Studios LLC", "playreia.com",
+and the official logos, application icons, wordmarks, and splash screen
+assets in this repository (including files under
+`godot/client/assets/icons/branding/`) are trademarks, trade names,
+service marks, or proprietary branding assets of Quaint Studios LLC.
+
+1. No Trademark License Granted
+Pursuant to Section 7(e) of the GNU Affero General Public License
+version 3 (AGPL-3.0-only), nothing in AGPL-3.0-only or this repository
+grants any license or right under trademark law to use the trademarks,
+trade names, service marks, or official branding assets of Quaint
+Studios LLC.
+
+2. Community Forks and Modified Versions
+You remain fully free to copy, compile, modify, host, and redistribute
+the AGPL-3.0-only source code of Reia under the terms of AGPL-3.0-only.
+If you distribute a modified version or operate an unofficial server or
+fork, you must:
+  - Remove or replace official Quaint Studios LLC and Reia branding
+    assets (icons, logos, and splash screens) with your own distinct
+    marks and artwork; and
+  - Not impersonate official Quaint Studios LLC builds, websites,
+    services, or game servers, or state or imply official affiliation,
+    sponsorship, or endorsement by Quaint Studios LLC.
+
+3. Nominative and Truthful Reference
+Nothing in these terms restricts lawful nominative or descriptive use,
+such as truthfully stating that a fork or community server is "based on
+Reia" or linking to the upstream Reia repository.
+
+For branding or trademark permissions, contact Quaint Studios LLC at
+https://www.playreia.com.

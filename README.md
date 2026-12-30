@@ -232,3 +232,11 @@ We're independent developers of games and software. [Quaint Studios](https://www
 _Reia is possible thanks to our amazing community and supporters!_
 
 Want to support development? [Sponsor us on Open Collective!](https://opencollective.com/reia)
+
+---
+
+## License
+
+Reia is licensed under the GNU Affero General Public License v3.0 only (`AGPL-3.0-only`). See [LICENSE](LICENSE) for the full license text.
+
+Third-party attributions and bundled asset licenses are documented in [NOTICE.md](NOTICE.md) and mapped in [REUSE.toml](REUSE.toml) with license texts in `LICENSES/`. Official Quaint Studios LLC and Reia (TM) branding assets under `godot/client/assets/icons/branding/` are governed by [LICENSES/LicenseRef-Reia-Branding.txt](LICENSES/LicenseRef-Reia-Branding.txt).
