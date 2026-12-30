@@ -30,11 +30,11 @@ func _ready() -> void:
 		# Start client
 		rust_core = RustCore.new()
 		add_child(rust_core)
-		UIUtils.safe_connect(rust_core.on_network_events, _on_rust_packets, "ClientMain on_network_events")
+		Signals.safe_connect(rust_core.on_network_events, _on_rust_packets, "ClientMain on_network_events")
 
 		# Bind network lifecycle signals
-		UIUtils.safe_connect(rust_core.on_client_connected, _on_network_connected, "ClientMain on_client_connected")
-		UIUtils.safe_connect(rust_core.on_client_disconnected, _on_network_disconnected, "ClientMain on_client_disconnected")
+		Signals.safe_connect(rust_core.on_client_connected, _on_network_connected, "ClientMain on_client_connected")
+		Signals.safe_connect(rust_core.on_client_disconnected, _on_network_disconnected, "ClientMain on_client_disconnected")
 
 
 		rust_core.start_client(ip, port)

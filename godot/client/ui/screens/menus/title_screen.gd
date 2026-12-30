@@ -27,16 +27,16 @@ func _ready() -> void:
 	input_username.text = UserPreferences.get_username()
 
 	# Wire Main Menu
-	UIUtils.safe_connect(btn_main_play.pressed, _on_main_play_clicked, "TitleScreen btn_main_play")
-	UIUtils.safe_connect(btn_settings.pressed, _on_settings_clicked, "TitleScreen btn_settings")
-	UIUtils.safe_connect(btn_quit.pressed, _on_quit_clicked, "TitleScreen btn_quit")
+	Signals.safe_connect(btn_main_play.pressed, _on_main_play_clicked, "TitleScreen btn_main_play")
+	Signals.safe_connect(btn_settings.pressed, _on_settings_clicked, "TitleScreen btn_settings")
+	Signals.safe_connect(btn_quit.pressed, _on_quit_clicked, "TitleScreen btn_quit")
 
 	# Wire Play Menu
-	UIUtils.safe_connect(btn_singleplayer.pressed, _on_play_solo, "TitleScreen btn_singleplayer")
-	UIUtils.safe_connect(btn_play_online.pressed, _on_play_online, "TitleScreen btn_play_online")
-	UIUtils.safe_connect(btn_host_play.pressed, _on_host_play, "TitleScreen btn_host_play")
-	UIUtils.safe_connect(btn_host_only.pressed, _on_host_only, "TitleScreen btn_host_only")
-	UIUtils.safe_connect(btn_back.pressed, _on_back_clicked, "TitleScreen btn_back")
+	Signals.safe_connect(btn_singleplayer.pressed, _on_play_solo, "TitleScreen btn_singleplayer")
+	Signals.safe_connect(btn_play_online.pressed, _on_play_online, "TitleScreen btn_play_online")
+	Signals.safe_connect(btn_host_play.pressed, _on_host_play, "TitleScreen btn_host_play")
+	Signals.safe_connect(btn_host_only.pressed, _on_host_only, "TitleScreen btn_host_only")
+	Signals.safe_connect(btn_back.pressed, _on_back_clicked, "TitleScreen btn_back")
 
 # --- MAIN MENU LOGIC ---
 

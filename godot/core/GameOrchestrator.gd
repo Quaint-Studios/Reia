@@ -44,7 +44,7 @@ var server_world: World:
 				# Add the world to the tree if it is not already
 				get_tree().root.add_child(server_world)
 			if not server_world.tree_exited.is_connected(_on_server_world_exited):
-				UIUtils.safe_connect(server_world.tree_exited, _on_server_world_exited, "GameOrchestrator tree_exited")
+				Signals.safe_connect(server_world.tree_exited, _on_server_world_exited, "GameOrchestrator tree_exited")
 		server_world_changed.emit(server_world)
 		if ECS.debug:
 			assert(GECSEditorDebuggerMessages.set_world(server_world) if ECS.debug else true, 'Debug Data')
@@ -60,17 +60,17 @@ var client_world: World:
 				# Add the world to the tree if it is not already
 				get_tree().root.add_child(client_world)
 			if not client_world.tree_exited.is_connected(_on_client_world_exited):
-				UIUtils.safe_connect(client_world.tree_exited, _on_client_world_exited, "GameOrchestrator tree_exited")
+				Signals.safe_connect(client_world.tree_exited, _on_client_world_exited, "GameOrchestrator tree_exited")
 		client_world_changed.emit(client_world)
 		if ECS.debug:
 			assert(GECSEditorDebuggerMessages.set_world(client_world) if ECS.debug else true, 'Debug Data')
 
 func _ready() -> void:
 	# Listen to UI intents globally
-	UIUtils.safe_connect(UIEventBus.session.intent_play_solo, _on_intent_play_solo, "GameOrchestrator intent_play_solo")
-	UIUtils.safe_connect(UIEventBus.session.intent_host_and_play, _on_intent_host_and_play, "GameOrchestrator intent_host_and_play")
-	UIUtils.safe_connect(UIEventBus.session.intent_play_online, _on_intent_play_online, "GameOrchestrator intent_play_online")
-	UIUtils.safe_connect(UIEventBus.session.intent_host_only, _on_intent_host_only, "GameOrchestrator intent_host_only")
+	Signals.safe_connect(UIEventBus.session.intent_play_solo, _on_intent_play_solo, "GameOrchestrator intent_play_solo")
+	Signals.safe_connect(UIEventBus.session.intent_host_and_play, _on_intent_host_and_play, "GameOrchestrator intent_host_and_play")
+	Signals.safe_connect(UIEventBus.session.intent_play_online, _on_intent_play_online, "GameOrchestrator intent_play_online")
+	Signals.safe_connect(UIEventBus.session.intent_host_only, _on_intent_host_only, "GameOrchestrator intent_host_only")
 
 func _on_server_world_exited() -> void:
 	server_world = null

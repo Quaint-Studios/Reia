@@ -16,7 +16,7 @@ func _init() -> void:
 	add_theme_stylebox_override("fill", fill)
 
 func _ready() -> void:
-	UIUtils.safe_connect(UIEventBus.combat.player_health_changed, _on_health_changed, "PlayerHealthBar")
+	Signals.safe_connect(UIEventBus.combat.player_health_changed, _on_health_changed, "PlayerHealthBar")
 
 	value = 100
 	max_value = 100

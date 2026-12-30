@@ -34,7 +34,7 @@ func show_notification(title: String, message: String) -> void:
 	var _tween_prop := t.tween_property(_notif_panel, "position:x", get_viewport().get_visible_rect().size.x - 320, 0.4)
 
 	# Auto hide after 3 seconds
-	UIUtils.safe_connect(get_tree().create_timer(3.0).timeout, _hide_notification, "UIModalManager _hide_notification")
+	Signals.safe_connect(get_tree().create_timer(3.0).timeout, _hide_notification, "UIModalManager _hide_notification")
 
 func ask_confirmation(title: String, question: String, on_yes: Callable) -> void:
 	_confirm_title.text = title
@@ -129,13 +129,13 @@ func _build_confirmation_ui() -> void:
 	_btn_yes = Button.new()
 	_btn_yes.text = "Yes"
 	_btn_yes.theme_type_variation = "PrimaryActionButton"
-	UIUtils.safe_connect(_btn_yes.pressed, _on_confirm_yes, "UIModalManager _btn_yes")
+	Signals.safe_connect(_btn_yes.pressed, _on_confirm_yes, "UIModalManager _btn_yes")
 	hbox.add_child(_btn_yes)
 
 	_btn_no = Button.new()
 	_btn_no.text = "No"
 	_btn_no.theme_type_variation = "PrimaryActionButton"
-	UIUtils.safe_connect(_btn_no.pressed, _on_confirm_no, "UIModalManager _btn_no")
+	Signals.safe_connect(_btn_no.pressed, _on_confirm_no, "UIModalManager _btn_no")
 	hbox.add_child(_btn_no)
 
 	add_child(_confirm_panel)

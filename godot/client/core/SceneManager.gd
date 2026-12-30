@@ -32,7 +32,7 @@ func _ready() -> void:
 	add_child(_ui_canvas)
 
 	# Listen for AuthSuccess to automatically clear menus and boot the HUD!
-	UIUtils.safe_connect(UIEventBus.auth.login_success, _on_login_success, "SceneManager login_success")
+	Signals.safe_connect(UIEventBus.auth.login_success, _on_login_success, "SceneManager login_success")
 
 func _on_login_success(zone_id: int) -> void:
 	# Spawn the in-game HUD (Automatically deletes the TitleScreen)

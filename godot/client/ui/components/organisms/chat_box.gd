@@ -4,8 +4,8 @@ class_name ChatBox extends VBoxContainer
 @onready var input_field: BaseLineEdit = $InputField
 
 func _ready() -> void:
-	UIUtils.safe_connect(input_field.text_submitted, _on_text_submitted, "ChatBox text_submitted")
-	UIUtils.safe_connect(UIEventBus.world.chat_message_received, _on_message_received, "ChatBox chat_message_received")
+	Signals.safe_connect(input_field.text_submitted, _on_text_submitted, "ChatBox text_submitted")
+	Signals.safe_connect(UIEventBus.world.chat_message_received, _on_message_received, "ChatBox chat_message_received")
 
 func _on_text_submitted(text: String) -> void:
 	if text.strip_edges().is_empty(): return

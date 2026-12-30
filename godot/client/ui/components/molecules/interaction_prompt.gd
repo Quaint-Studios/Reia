@@ -11,8 +11,8 @@ func _init() -> void:
 
 func _ready() -> void:
 	hide()
-	UIUtils.safe_connect(UIEventBus.world.show_interaction_prompt, _show_prompt, "InteractionPrompt show_interaction_prompt")
-	UIUtils.safe_connect(UIEventBus.world.hide_interaction_prompt, hide, "InteractionPrompt hide_interaction_prompt")
+	Signals.safe_connect(UIEventBus.world.show_interaction_prompt, _show_prompt, "InteractionPrompt show_interaction_prompt")
+	Signals.safe_connect(UIEventBus.world.hide_interaction_prompt, hide, "InteractionPrompt hide_interaction_prompt")
 
 func _show_prompt(item_name: String, verb: String) -> void:
 	_label.text = "%s\n[E] %s" % [item_name, verb]
