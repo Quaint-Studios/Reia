@@ -2,6 +2,9 @@ extends GdUnitTestSuite
 
 const DRAWER_SCENE: PackedScene = preload("res://gyms/_shared/gym_tools_drawer.tscn")
 const STAGE_SCENE: PackedScene = preload("res://gyms/_shared/gym_metrics_stage.tscn")
+const SHARED_FLOOR_MATERIAL: ShaderMaterial = preload(
+	"res://gyms/_shared/materials/mat_gym_floor_karst.tres",
+)
 
 
 func test_drawer_default_state() -> void:
@@ -16,7 +19,20 @@ func test_drawer_default_state() -> void:
 	@warning_ignore("return_value_discarded")
 	assert_str(drawer.get_latency_label()).is_equal("0ms LAN")
 	@warning_ignore("return_value_discarded")
+	assert_bool(drawer.is_patch_enabled()).is_true()
+	@warning_ignore("return_value_discarded")
+	assert_str(drawer.get_patch_button_text()).is_equal("Patch: On (F5)")
+	@warning_ignore("return_value_discarded")
 	assert_int(drawer.layer).is_equal(100)
+
+	var patch_btn: Button = (
+		drawer.get_node("HudRoot/DrawerPanel/ContentMargin/MainVBox/ControlsVBox/PatchButton")
+		as Button
+	)
+	@warning_ignore("return_value_discarded")
+	assert_object(patch_btn).is_not_null()
+	@warning_ignore("return_value_discarded")
+	assert_float(patch_btn.custom_minimum_size.y).is_greater_equal(44.0)
 
 
 func test_drawer_toggle_and_hide_restore() -> void:
@@ -107,7 +123,7 @@ func test_drawer_latency_profile_cycle_and_signal() -> void:
 
 func test_drawer_action_signals() -> void:
 	var drawer: GymToolsDrawer = _spawn_drawer()
-	var counts: Array[int] = [0, 0, 0]
+	var counts: Array[int] = [0, 0, 0, 0]
 
 	Signals.safe_connect(
 		drawer.reset_requested,
@@ -127,6 +143,12 @@ func test_drawer_action_signals() -> void:
 			counts[2] += 1,
 		"test_drawer_action_signals.lighting",
 	)
+	Signals.safe_connect(
+		drawer.patch_toggle_requested,
+		func() -> void:
+			counts[3] += 1,
+		"test_drawer_action_signals.patch",
+	)
 
 	drawer.trigger_reset()
 	drawer.trigger_smoke_pass()
@@ -135,6 +157,11 @@ func test_drawer_action_signals() -> void:
 		as Button
 	)
 	lighting_btn.pressed.emit()
+	var patch_btn: Button = (
+		drawer.get_node("HudRoot/DrawerPanel/ContentMargin/MainVBox/ControlsVBox/PatchButton")
+		as Button
+	)
+	patch_btn.pressed.emit()
 
 	@warning_ignore("return_value_discarded")
 	assert_int(counts[0]).is_equal(1)
@@ -142,6 +169,8 @@ func test_drawer_action_signals() -> void:
 	assert_int(counts[1]).is_equal(1)
 	@warning_ignore("return_value_discarded")
 	assert_int(counts[2]).is_equal(1)
+	@warning_ignore("return_value_discarded")
+	assert_int(counts[3]).is_equal(1)
 
 
 func test_drawer_optional_telemetry() -> void:
@@ -165,6 +194,7 @@ func test_drawer_hotkeys() -> void:
 	var drawer: GymToolsDrawer = _spawn_drawer()
 	var reset_count: Array[int] = [0]
 	var smoke_count: Array[int] = [0]
+	var patch_count: Array[int] = [0]
 
 	Signals.safe_connect(
 		drawer.reset_requested,
@@ -177,6 +207,12 @@ func test_drawer_hotkeys() -> void:
 		func() -> void:
 			smoke_count[0] += 1,
 		"test_drawer_hotkeys.smoke",
+	)
+	Signals.safe_connect(
+		drawer.patch_toggle_requested,
+		func() -> void:
+			patch_count[0] += 1,
+		"test_drawer_hotkeys.patch",
 	)
 
 	var vp: Viewport = drawer.get_viewport()
@@ -198,6 +234,7 @@ func test_drawer_hotkeys() -> void:
 	vp.push_input(_make_key_press(KEY_F2))
 	vp.push_input(_make_key_press(KEY_F3))
 	vp.push_input(_make_key_press(KEY_F4))
+	vp.push_input(_make_key_press(KEY_F5))
 
 	@warning_ignore("return_value_discarded")
 	assert_int(reset_count[0]).is_equal(1)
@@ -205,6 +242,8 @@ func test_drawer_hotkeys() -> void:
 	assert_int(drawer.get_latency_profile()).is_equal(GymToolsDrawer.LatencyProfile.REGIONAL_80MS)
 	@warning_ignore("return_value_discarded")
 	assert_int(smoke_count[0]).is_equal(1)
+	@warning_ignore("return_value_discarded")
+	assert_int(patch_count[0]).is_equal(1)
 
 
 func test_stage_floor_and_mannequin_metrics() -> void:
@@ -239,6 +278,14 @@ func test_stage_floor_and_mannequin_metrics() -> void:
 	var mannequin_bottom_y: float = mannequin_mesh.position.y - capsule.height * 0.5
 	@warning_ignore("return_value_discarded")
 	assert_float(mannequin_bottom_y).is_equal_approx(0.0, 0.001)
+
+	var archway: Node3D = stage.get_node("ScaleRulers/DoorwayArchway") as Node3D
+	@warning_ignore("return_value_discarded")
+	assert_object(archway).is_not_null()
+	@warning_ignore("return_value_discarded")
+	assert_float(archway.position.x).is_equal_approx(-4.0, 0.001)
+	@warning_ignore("return_value_discarded")
+	assert_float(archway.position.z).is_equal_approx(0.0, 0.001)
 
 
 func test_stage_scale_rulers_toggle() -> void:
@@ -308,6 +355,91 @@ func test_stage_lighting_preset_cycle() -> void:
 	)
 	@warning_ignore("return_value_discarded")
 	assert_str(stage.get_lighting_label()).is_equal("Daylight")
+
+
+func test_stage_lookdev_patch_toggle_and_isolation() -> void:
+	var stage: GymMetricsStage = _spawn_stage()
+	var drawer: GymToolsDrawer = stage.get_tools_drawer()
+	var floor_mesh: MeshInstance3D = stage.get_node("FloorBody/FloorMesh") as MeshInstance3D
+	var floor_mat: ShaderMaterial = floor_mesh.get_surface_override_material(0) as ShaderMaterial
+
+	@warning_ignore("return_value_discarded")
+	assert_object(floor_mat).is_not_null()
+	@warning_ignore("return_value_discarded")
+	assert_bool(floor_mat != SHARED_FLOOR_MATERIAL).is_true()
+	@warning_ignore("return_value_discarded")
+	assert_bool(stage.is_lookdev_patch_visible()).is_true()
+	@warning_ignore("return_value_discarded")
+	assert_float(_read_patch_blend(floor_mat)).is_equal_approx(1.0, 0.001)
+	@warning_ignore("return_value_discarded")
+	assert_bool(drawer.is_patch_enabled()).is_true()
+	@warning_ignore("return_value_discarded")
+	assert_str(drawer.get_patch_button_text()).is_equal("Patch: On (F5)")
+
+	# Toggling off updates the instance material without mutating the shared .tres resource.
+	stage.set_lookdev_patch_visible(false)
+	@warning_ignore("return_value_discarded")
+	assert_bool(stage.is_lookdev_patch_visible()).is_false()
+	@warning_ignore("return_value_discarded")
+	assert_float(_read_patch_blend(floor_mat)).is_equal_approx(0.0, 0.001)
+	@warning_ignore("return_value_discarded")
+	assert_float(_read_patch_blend(SHARED_FLOOR_MATERIAL)).is_equal_approx(1.0, 0.001)
+	@warning_ignore("return_value_discarded")
+	assert_bool(drawer.is_patch_enabled()).is_false()
+	@warning_ignore("return_value_discarded")
+	assert_str(drawer.get_patch_button_text()).is_equal("Patch: Off (F5)")
+
+	# F5 hotkey toggles the lookdev patch back on through the drawer signal.
+	var vp: Viewport = stage.get_viewport()
+	vp.push_input(_make_key_press(KEY_F5))
+	@warning_ignore("return_value_discarded")
+	assert_bool(stage.is_lookdev_patch_visible()).is_true()
+	@warning_ignore("return_value_discarded")
+	assert_float(_read_patch_blend(floor_mat)).is_equal_approx(1.0, 0.001)
+	@warning_ignore("return_value_discarded")
+	assert_str(drawer.get_patch_button_text()).is_equal("Patch: On (F5)")
+
+	# PatchButton press toggles the lookdev patch cleanly.
+	var patch_btn: Button = (
+		drawer.get_node("HudRoot/DrawerPanel/ContentMargin/MainVBox/ControlsVBox/PatchButton")
+		as Button
+	)
+	patch_btn.pressed.emit()
+	@warning_ignore("return_value_discarded")
+	assert_bool(stage.is_lookdev_patch_visible()).is_false()
+	@warning_ignore("return_value_discarded")
+	assert_float(_read_patch_blend(floor_mat)).is_equal_approx(0.0, 0.001)
+	@warning_ignore("return_value_discarded")
+	assert_str(drawer.get_patch_button_text()).is_equal("Patch: Off (F5)")
+
+	# Lookdev patch state stays independent of show_scale_rulers.
+	stage.set_lookdev_patch_visible(true)
+	stage.set_scale_rulers_visible(false)
+	@warning_ignore("return_value_discarded")
+	assert_bool(stage.is_lookdev_patch_visible()).is_true()
+	@warning_ignore("return_value_discarded")
+	assert_float(_read_patch_blend(floor_mat)).is_equal_approx(1.0, 0.001)
+
+	stage.set_scale_rulers_visible(true)
+	stage.set_lookdev_patch_visible(false)
+	var rulers: Node3D = stage.get_node("ScaleRulers") as Node3D
+	@warning_ignore("return_value_discarded")
+	assert_bool(stage.is_scale_rulers_visible()).is_true()
+	@warning_ignore("return_value_discarded")
+	assert_bool(rulers.visible).is_true()
+	@warning_ignore("return_value_discarded")
+	assert_float(_read_patch_blend(floor_mat)).is_equal_approx(0.0, 0.001)
+
+
+func _read_patch_blend(mat: ShaderMaterial) -> float:
+	var val: Variant = mat.get_shader_parameter(&"patch_blend")
+	if val is float:
+		var out: float = val
+		return out
+	if val is int:
+		var out_i: int = val
+		return float(out_i)
+	return -1.0
 
 
 func _spawn_drawer() -> GymToolsDrawer:

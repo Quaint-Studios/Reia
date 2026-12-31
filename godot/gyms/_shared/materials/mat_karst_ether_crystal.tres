@@ -1,0 +1,23 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://gyms/_shared/shaders/reia_stylized_surface.gdshader" id="1_surface_shader"]
+
+[resource]
+shader = ExtResource("1_surface_shader")
+shader_parameter/base_color_bottom = Color(0.1, 0.4, 0.48, 1)
+shader_parameter/base_color_top = Color(0.4, 0.88, 0.86, 1)
+shader_parameter/crevice_tint = Color(0.12, 0.28, 0.44, 1)
+shader_parameter/crevice_tint_strength = 0.5
+shader_parameter/ao_strength = 0.55
+shader_parameter/ao_light_affect = 0.18
+shader_parameter/bevel_highlight_color = Color(0.84, 0.98, 0.98, 1)
+shader_parameter/bevel_highlight_strength = 0.32
+shader_parameter/variation_strength = 0.04
+shader_parameter/painterly_wavelength = 0.75
+shader_parameter/painterly_value_strength = 0.025
+shader_parameter/painterly_roughness_strength = 0.02
+shader_parameter/base_roughness = 0.26
+shader_parameter/roughness_min = 0.2
+shader_parameter/roughness_max = 0.34
+shader_parameter/specular_value = 0.78
+shader_parameter/emission_energy = 0.25

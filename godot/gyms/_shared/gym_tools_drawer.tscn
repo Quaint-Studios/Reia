@@ -133,3 +133,8 @@ text = "Lighting: Daylight"
 custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 text = "Smoke Pass (F4)"
+
+[node name="PatchButton" type="Button" parent="HudRoot/DrawerPanel/ContentMargin/MainVBox/ControlsVBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+text = "Patch: On (F5)"

@@ -1,0 +1,38 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://gyms/_shared/lookdev_patch/gym_karst_vignette.gd" id="1_vignette_script"]
+[ext_resource type="Material" path="res://gyms/_shared/materials/mat_karst_boulder.tres" id="2_boulder_mat"]
+[ext_resource type="Material" path="res://gyms/_shared/materials/mat_karst_stepping_stone.tres" id="3_stone_mat"]
+[ext_resource type="Material" path="res://gyms/_shared/materials/mat_karst_foliage.tres" id="4_foliage_mat"]
+[ext_resource type="Material" path="res://gyms/_shared/materials/mat_karst_ether_crystal.tres" id="5_crystal_mat"]
+
+[node name="GymKarstVignette" type="Node3D"]
+script = ExtResource("1_vignette_script")
+boulder_material = ExtResource("2_boulder_mat")
+stepping_stone_material = ExtResource("3_stone_mat")
+foliage_material = ExtResource("4_foliage_mat")
+ether_crystal_material = ExtResource("5_crystal_mat")
+
+[node name="BouldersMesh" type="MeshInstance3D" parent="."]
+
+[node name="SteppingStonesMesh" type="MeshInstance3D" parent="."]
+
+[node name="EtherCrystalMesh" type="MeshInstance3D" parent="."]
+
+[node name="GrassMultiMesh" type="MultiMeshInstance3D" parent="."]
+cast_shadow = 0
+
+[node name="WildflowerMultiMesh" type="MultiMeshInstance3D" parent="."]
+cast_shadow = 0
+
+[node name="BoulderColliders" type="StaticBody3D" parent="."]
+collision_layer = 1
+collision_mask = 0
+
+[node name="CrystalNightLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.08, 0.325, 0.42)
+visible = false
+light_color = Color(0.36, 0.9, 0.96, 1)
+light_energy = 0.0
+omni_range = 2.4
+omni_attenuation = 1.4

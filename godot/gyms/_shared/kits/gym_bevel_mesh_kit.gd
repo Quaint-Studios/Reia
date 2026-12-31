@@ -440,32 +440,195 @@ static func add_four_point_emblem(
 		normals[i] = n.normalized() if n.length_squared() > 1e-10 else local_out
 
 	var uv_up: Vector3 = (xform.basis * Vector3.UP).normalized()
+	var uv_cfg: Vector4 = Vector4(safe_hash, 0.0, safe_ref_h, safe_uv_scale)
 	for i: int in range(8):
 		var next_i: int = (i + 1) % 8
-		_emit_emblem_quad(
+		var q_n: Vector3 = (
+			(verts[8 + next_i] - verts[i]).cross(verts[next_i] - verts[i])
+			+ (verts[8 + i] - verts[i]).cross(verts[8 + next_i] - verts[i])
+		)
+		_emit_indexed_facet(
 			st,
 			verts,
 			normals,
 			ao_vals,
 			crest_vals,
-			PackedInt32Array([i, next_i, 8 + next_i, 8 + i]),
-			safe_hash,
-			safe_ref_h,
-			safe_uv_scale,
+			PackedInt32Array([i, next_i, 8 + next_i, i, 8 + next_i, 8 + i]),
+			q_n,
+			uv_cfg,
 			uv_up,
 		)
-		_emit_emblem_tri(
+		var t_n: Vector3 = (verts[8 + next_i] - verts[16]).cross(verts[8 + i] - verts[16])
+		_emit_indexed_facet(
 			st,
 			verts,
 			normals,
 			ao_vals,
 			crest_vals,
-			16,
-			8 + i,
-			8 + next_i,
-			safe_hash,
-			safe_ref_h,
-			safe_uv_scale,
+			PackedInt32Array([16, 8 + i, 8 + next_i]),
+			t_n,
+			uv_cfg,
+			uv_up,
+		)
+
+
+## Appends a beveled N-sided pillowy stone slab (open bottom) with analytical FWN,
+## canonical 4-channel linear COLOR, and projected UVs for MikkTSpace tangents.
+static func add_beveled_ngon_slab(
+	st: SurfaceTool,
+	center: Vector3,
+	radii: PackedFloat32Array,
+	y_bottom: float,
+	y_top: float,
+	bevel_size: float = 0.032,
+	crown_lift: float = 0.008,
+	yaw_rad: float = 0.0,
+	block_hash: float = 0.5,
+	reference_height: float = 0.08,
+	uv_scale: float = DEFAULT_UV_SCALE,
+) -> void:
+	var n: int = radii.size()
+	if n < 3:
+		return
+
+	var slab_h: float = maxf(y_top - y_bottom, 0.004)
+	var bevel_h: float = clampf(bevel_size * 0.58, 0.002, slab_h * 0.62)
+	var min_r: float = INF
+	for r_val: float in radii:
+		min_r = minf(min_r, maxf(r_val, 0.01))
+	var bevel_r: float = clampf(bevel_size, 0.002, min_r * 0.45)
+
+	var total_verts: int = n * 3 + 1
+	var verts: PackedVector3Array = PackedVector3Array()
+	var _v_err: int = verts.resize(total_verts)
+	var ao_vals: PackedFloat32Array = PackedFloat32Array()
+	var _ao_err: int = ao_vals.resize(total_verts)
+	var crest_vals: PackedFloat32Array = PackedFloat32Array()
+	var _c_err: int = crest_vals.resize(total_verts)
+
+	for i: int in range(n):
+		var theta: float = yaw_rad + TAU * float(i) / float(n)
+		var dir_x: float = cos(theta)
+		var dir_z: float = sin(theta)
+		var r_mid: float = maxf(radii[i], 0.01)
+		var r_base: float = r_mid * 1.03
+		var r_top: float = maxf(r_mid - bevel_r, r_mid * 0.45)
+
+		verts[i] = Vector3(center.x + dir_x * r_base, y_bottom, center.z + dir_z * r_base)
+		verts[n + i] = Vector3(center.x + dir_x * r_mid, y_top - bevel_h, center.z + dir_z * r_mid)
+		verts[2 * n + i] = Vector3(center.x + dir_x * r_top, y_top, center.z + dir_z * r_top)
+
+		ao_vals[i] = 0.48
+		ao_vals[n + i] = 0.86
+		ao_vals[2 * n + i] = 0.98
+		crest_vals[i] = 0.0
+		crest_vals[n + i] = 0.42
+		crest_vals[2 * n + i] = 0.90
+
+	var crown_idx: int = n * 3
+	verts[crown_idx] = Vector3(center.x, y_top + maxf(crown_lift, 0.0), center.z)
+	ao_vals[crown_idx] = 1.0
+	crest_vals[crown_idx] = 0.12
+
+	var mid_center: Vector3 = Vector3(center.x, (y_bottom + y_top) * 0.5, center.z)
+	append_three_ring_cap(
+		st,
+		verts,
+		n,
+		ao_vals,
+		crest_vals,
+		block_hash,
+		y_bottom,
+		reference_height,
+		uv_scale,
+		Vector3.UP,
+		DEFAULT_RADIAL_SOFTNESS,
+		mid_center,
+	)
+
+
+## Appends a 3-ring + apex open-bottom N-gon mesh (verts size = 3*n + 1) with FWN normals,
+## optional radial softening, canonical 4-channel linear COLOR, and projected UVs.
+static func append_three_ring_cap(
+	st: SurfaceTool,
+	verts: PackedVector3Array,
+	n: int,
+	ao_vals: PackedFloat32Array,
+	crest_vals: PackedFloat32Array,
+	block_hash: float,
+	y_base: float,
+	reference_height: float,
+	uv_scale: float,
+	uv_up: Vector3,
+	radial_softness: float = 0.0,
+	radial_center: Vector3 = Vector3.ZERO,
+) -> void:
+	var total_verts: int = n * 3 + 1
+	var crown_idx: int = n * 3
+	var safe_hash: float = clampf(block_hash, 0.0, 1.0)
+	var safe_ref_h: float = maxf(reference_height, 0.001)
+	var safe_uv_scale: float = maxf(uv_scale, 0.001)
+
+	var accum: PackedVector3Array = PackedVector3Array()
+	var _a_err: int = accum.resize(total_verts)
+	for i: int in range(total_verts):
+		accum[i] = Vector3.ZERO
+
+	for i: int in range(n):
+		var next_i: int = (i + 1) % n
+		_accumulate_quad_fwn(accum, verts, i, next_i, n + next_i, n + i)
+		_accumulate_quad_fwn(accum, verts, n + i, n + next_i, 2 * n + next_i, 2 * n + i)
+		_accumulate_tri_fwn(accum, verts, crown_idx, 2 * n + i, 2 * n + next_i)
+
+	var normals: PackedVector3Array = PackedVector3Array()
+	var _n_err: int = normals.resize(total_verts)
+	for i: int in range(total_verts):
+		var fwn: Vector3 = (
+			accum[i].normalized() if accum[i].length_squared() > 1e-12 else Vector3.UP
+		)
+		if radial_softness > 0.0:
+			var radial: Vector3 = (verts[i] - radial_center).normalized()
+			normals[i] = fwn.lerp(radial, radial_softness).normalized()
+		else:
+			normals[i] = fwn
+
+	var uv_cfg: Vector4 = Vector4(safe_hash, y_base, safe_ref_h, safe_uv_scale)
+	for i: int in range(n):
+		var next_i: int = (i + 1) % n
+		for ring: int in range(2):
+			var lo: int = ring * n
+			var hi: int = (ring + 1) * n
+			var i0: int = lo + i
+			var i1: int = lo + next_i
+			var i2: int = hi + next_i
+			var i3: int = hi + i
+			var q_n: Vector3 = (
+				(verts[i2] - verts[i0]).cross(verts[i1] - verts[i0])
+				+ (verts[i3] - verts[i0]).cross(verts[i2] - verts[i0])
+			)
+			_emit_indexed_facet(
+				st,
+				verts,
+				normals,
+				ao_vals,
+				crest_vals,
+				PackedInt32Array([i0, i1, i2, i0, i2, i3]),
+				q_n,
+				uv_cfg,
+				uv_up,
+			)
+		var c1: int = 2 * n + i
+		var c2: int = 2 * n + next_i
+		var t_n: Vector3 = (verts[c2] - verts[crown_idx]).cross(verts[c1] - verts[crown_idx])
+		_emit_indexed_facet(
+			st,
+			verts,
+			normals,
+			ao_vals,
+			crest_vals,
+			PackedInt32Array([crown_idx, c1, c2]),
+			t_n,
+			uv_cfg,
 			uv_up,
 		)
 
@@ -720,76 +883,30 @@ static func _emit_triangle(
 		st.add_vertex(pos)
 
 
-static func _emit_emblem_quad(
+static func _emit_indexed_facet(
 	st: SurfaceTool,
 	verts: PackedVector3Array,
 	normals: PackedVector3Array,
 	ao_vals: PackedFloat32Array,
 	crest_vals: PackedFloat32Array,
-	quad_idx: PackedInt32Array,
-	block_hash: float,
-	ref_height: float,
-	uv_scale: float,
+	tri_order: PackedInt32Array,
+	facet_n: Vector3,
+	uv_cfg: Vector4,
 	uv_up: Vector3,
 ) -> void:
-	var i0: int = quad_idx[0]
-	var i1: int = quad_idx[1]
-	var i2: int = quad_idx[2]
-	var i3: int = quad_idx[3]
-	var facet_n: Vector3 = (
-		(verts[i2] - verts[i0]).cross(verts[i1] - verts[i0])
-		+ (verts[i3] - verts[i0]).cross(verts[i2] - verts[i0])
-	)
 	if facet_n.length_squared() <= 1e-14:
 		return
 	var axes: Array[Vector3] = _compute_facet_uv_axes(facet_n, uv_up)
-	var u_axis: Vector3 = axes[0]
-	var v_axis: Vector3 = axes[1]
-	var tri_order: PackedInt32Array = PackedInt32Array([i0, i1, i2, i0, i2, i3])
 	for idx: int in tri_order:
 		var pos: Vector3 = verts[idx]
-		var color: Color = Color(
-			clampf(ao_vals[idx], 0.0, 1.0),
-			clampf(pos.y / ref_height, 0.0, 1.0),
-			clampf(crest_vals[idx], 0.0, 1.0),
-			block_hash,
-		)
 		st.set_normal(normals[idx])
-		st.set_color(color)
-		st.set_uv(_project_uv(pos, u_axis, v_axis, uv_scale))
-		st.add_vertex(pos)
-
-
-static func _emit_emblem_tri(
-	st: SurfaceTool,
-	verts: PackedVector3Array,
-	normals: PackedVector3Array,
-	ao_vals: PackedFloat32Array,
-	crest_vals: PackedFloat32Array,
-	i0: int,
-	i1: int,
-	i2: int,
-	block_hash: float,
-	ref_height: float,
-	uv_scale: float,
-	uv_up: Vector3,
-) -> void:
-	var facet_n: Vector3 = (verts[i2] - verts[i0]).cross(verts[i1] - verts[i0])
-	if facet_n.length_squared() <= 1e-14:
-		return
-	var axes: Array[Vector3] = _compute_facet_uv_axes(facet_n, uv_up)
-	var u_axis: Vector3 = axes[0]
-	var v_axis: Vector3 = axes[1]
-	var tri_order: PackedInt32Array = PackedInt32Array([i0, i1, i2])
-	for idx: int in tri_order:
-		var pos: Vector3 = verts[idx]
-		var color: Color = Color(
-			clampf(ao_vals[idx], 0.0, 1.0),
-			clampf(pos.y / ref_height, 0.0, 1.0),
-			clampf(crest_vals[idx], 0.0, 1.0),
-			block_hash,
+		st.set_color(
+			Color(
+				clampf(ao_vals[idx], 0.0, 1.0),
+				clampf((pos.y - uv_cfg.y) / uv_cfg.z, 0.0, 1.0),
+				clampf(crest_vals[idx], 0.0, 1.0),
+				uv_cfg.x,
+			)
 		)
-		st.set_normal(normals[idx])
-		st.set_color(color)
-		st.set_uv(_project_uv(pos, u_axis, v_axis, uv_scale))
+		st.set_uv(_project_uv(pos, axes[0], axes[1], uv_cfg.w))
 		st.add_vertex(pos)

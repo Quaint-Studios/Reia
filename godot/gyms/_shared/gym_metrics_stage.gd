@@ -14,14 +14,29 @@ const QA_DURATION_SEC: float = 6.0
 const CAMERA_TARGET: Vector3 = Vector3(0.55, 1.7, 0.0)
 const CAMERA_DISTANCE: float = 8.6
 const CAMERA_HEIGHT: float = 2.65
+const HERO_CAMERA_TARGET: Vector3 = Vector3(-3.85, 0.95, 0.0)
+const HERO_CAMERA_DISTANCE: float = 4.72
+const HERO_CAMERA_HEIGHT: float = 2.22
+const HERO_CAMERA_YAW_START_DEG: float = -24.0
+const HERO_CAMERA_YAW_END_DEG: float = -14.0
 const FLOOR_EXTENT_METERS: float = 64.0
 const MANNEQUIN_HEIGHT: float = 1.75
 const MANNEQUIN_RADIUS: float = 0.35
+const PATCH_BLEND_PARAM: StringName = &"patch_blend"
+const GROUND_MOSS_STRENGTH_PARAM: StringName = &"ground_moss_strength"
+const GROUND_MOSS_HEIGHT_PARAM: StringName = &"ground_moss_height"
+const ARCH_PLINTH_MOSS_STRENGTH: float = 0.94
+const ARCH_PLINTH_MOSS_HEIGHT: float = 0.42
 
 @export var show_scale_rulers: bool = true:
 	set(value):
 		show_scale_rulers = value
 		_apply_scale_rulers_visibility()
+
+@export var show_lookdev_patch: bool = true:
+	set(value):
+		show_lookdev_patch = value
+		_apply_lookdev_patch_state()
 
 @export var show_tools_drawer: bool = true:
 	set(value):
@@ -37,6 +52,8 @@ var _lighting_preset: LightingPreset = LightingPreset.NEUTRAL_DAYLIGHT
 var _qa_showcase_active: bool = false
 var _qa_elapsed_sec: float = 0.0
 var _qa_last_phase: int = -1
+var _floor_material: ShaderMaterial = null
+var _arch_masonry_material: ShaderMaterial = null
 
 @onready var _stage_environment: WorldEnvironment = (
 	get_node_or_null("EnvironmentRig/StageEnvironment") as WorldEnvironment
@@ -47,7 +64,19 @@ var _qa_last_phase: int = -1
 @onready var _rim_light: DirectionalLight3D = (
 	get_node_or_null("EnvironmentRig/RimLight") as DirectionalLight3D
 )
+@onready var _lookdev_probe: ReflectionProbe = (
+	get_node_or_null("EnvironmentRig/LookdevProbe") as ReflectionProbe
+)
+@onready var _floor_mesh: MeshInstance3D = (
+	get_node_or_null("FloorBody/FloorMesh") as MeshInstance3D
+)
+@onready var _karst_vignette: GymKarstVignette = (
+	get_node_or_null("KarstVignette") as GymKarstVignette
+)
 @onready var _scale_rulers: Node3D = get_node_or_null("ScaleRulers") as Node3D
+@onready var _doorway_archway: GymStylizedArchway = (
+	get_node_or_null("ScaleRulers/DoorwayArchway") as GymStylizedArchway
+)
 @onready var _mannequin_body_mesh: MeshInstance3D = (
 	get_node_or_null("ScaleRulers/ScaleMannequin/BodyMesh") as MeshInstance3D
 )
@@ -61,8 +90,11 @@ func _ready() -> void:
 	if _rim_light != null:
 		_rim_light.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 
+	_prepare_floor_material_instance()
+	_prepare_archway_masonry_material_instance()
 	_wire_drawer_signals()
 	_apply_scale_rulers_visibility()
+	_apply_lookdev_patch_state()
 	_apply_tools_drawer_visibility()
 	_apply_preview_camera_state()
 	_apply_camera_orbit_deg(0.0)
@@ -121,6 +153,18 @@ func is_scale_rulers_visible() -> bool:
 	return show_scale_rulers
 
 
+func set_lookdev_patch_visible(visible_flag: bool) -> void:
+	show_lookdev_patch = visible_flag
+
+
+func is_lookdev_patch_visible() -> bool:
+	return show_lookdev_patch
+
+
+func toggle_lookdev_patch() -> void:
+	set_lookdev_patch_visible(not show_lookdev_patch)
+
+
 func get_mannequin_height() -> float:
 	if _mannequin_body_mesh != null and _mannequin_body_mesh.mesh is CapsuleMesh:
 		var capsule: CapsuleMesh = _mannequin_body_mesh.mesh as CapsuleMesh
@@ -141,6 +185,10 @@ func get_tools_drawer() -> GymToolsDrawer:
 
 func get_preview_camera() -> Camera3D:
 	return _preview_camera
+
+
+func get_karst_vignette() -> GymKarstVignette:
+	return _karst_vignette
 
 
 func start_qa_showcase() -> void:
@@ -173,6 +221,11 @@ func _wire_drawer_signals() -> void:
 		start_qa_showcase,
 		"GymMetricsStage.smoke_pass_requested",
 	)
+	Signals.safe_connect(
+		_tools_drawer.patch_toggle_requested,
+		toggle_lookdev_patch,
+		"GymMetricsStage.patch_toggle_requested",
+	)
 
 
 func _on_reset_requested() -> void:
@@ -183,6 +236,65 @@ func _on_reset_requested() -> void:
 	_apply_camera_orbit_deg(0.0)
 	if _preview_camera != null:
 		_preview_camera.reset_physics_interpolation()
+
+
+func _prepare_floor_material_instance() -> void:
+	_floor_material = _duplicate_surface_shader_material(_floor_mesh)
+
+
+func _prepare_archway_masonry_material_instance() -> void:
+	if _doorway_archway == null:
+		return
+	_arch_masonry_material = _duplicate_surface_shader_material(
+		_doorway_archway.get_arch_mesh_instance(),
+	)
+	if _arch_masonry_material != null:
+		_arch_masonry_material.set_shader_parameter(
+			GROUND_MOSS_HEIGHT_PARAM,
+			ARCH_PLINTH_MOSS_HEIGHT,
+		)
+
+
+func _duplicate_surface_shader_material(mesh_node: MeshInstance3D) -> ShaderMaterial:
+	if mesh_node == null:
+		return null
+	var source_mat: Material = null
+	if mesh_node.get_surface_override_material_count() > 0:
+		source_mat = mesh_node.get_surface_override_material(0)
+	if source_mat == null and mesh_node.mesh != null and mesh_node.mesh.get_surface_count() > 0:
+		source_mat = mesh_node.mesh.surface_get_material(0)
+	if not source_mat is ShaderMaterial:
+		return null
+	var duplicated: Resource = source_mat.duplicate()
+	var mat: ShaderMaterial = duplicated as ShaderMaterial
+	if mesh_node.get_surface_override_material_count() > 0:
+		mesh_node.set_surface_override_material(0, mat)
+	return mat
+
+
+func _apply_lookdev_patch_state() -> void:
+	if _floor_material != null:
+		_floor_material.set_shader_parameter(PATCH_BLEND_PARAM, 1.0 if show_lookdev_patch else 0.0)
+	if _arch_masonry_material != null:
+		_arch_masonry_material.set_shader_parameter(
+			GROUND_MOSS_STRENGTH_PARAM,
+			ARCH_PLINTH_MOSS_STRENGTH if show_lookdev_patch else 0.0,
+		)
+	if _karst_vignette != null:
+		_karst_vignette.set_vignette_active(show_lookdev_patch)
+	if _lookdev_probe != null:
+		_lookdev_probe.visible = show_lookdev_patch
+		_refresh_lookdev_probe()
+	if _tools_drawer != null:
+		_tools_drawer.set_patch_enabled(show_lookdev_patch)
+
+
+func _refresh_lookdev_probe() -> void:
+	if _lookdev_probe == null or not _lookdev_probe.visible:
+		return
+	var offset: Vector3 = _lookdev_probe.origin_offset
+	offset.y = 0.0002 if offset.y <= 0.0 else -0.0002
+	_lookdev_probe.origin_offset = offset
 
 
 func _apply_scale_rulers_visibility() -> void:
@@ -271,6 +383,10 @@ func _apply_lighting_preset() -> void:
 				sky_mat.ground_bottom_color = Color(0.11, 0.18, 0.36)
 				sky_mat.ground_horizon_color = Color(0.16, 0.25, 0.42)
 
+	if _karst_vignette != null:
+		_karst_vignette.set_lighting_preset(int(_lighting_preset))
+	_refresh_lookdev_probe()
+
 
 func _configure_environment_lookdev(env: Environment) -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
@@ -308,7 +424,9 @@ func _update_qa_showcase(elapsed_sec: float) -> void:
 		3:
 			_apply_camera_orbit_deg(lerpf(20.0, 24.0, phase_t))
 		5:
-			_apply_camera_orbit_deg(lerpf(-16.0, -20.0, phase_t))
+			_apply_hero_camera_orbit_deg(
+				lerpf(HERO_CAMERA_YAW_START_DEG, HERO_CAMERA_YAW_END_DEG, phase_t),
+			)
 		_:
 			_apply_camera_orbit_deg(0.0)
 
@@ -316,6 +434,7 @@ func _update_qa_showcase(elapsed_sec: float) -> void:
 func _enter_qa_phase(phase: int) -> void:
 	match phase:
 		0:
+			set_lookdev_patch_visible(true)
 			set_lighting_preset(LightingPreset.NEUTRAL_DAYLIGHT)
 			if _tools_drawer != null:
 				_tools_drawer.set_ui_hidden(false)
@@ -356,20 +475,28 @@ func _enter_qa_phase(phase: int) -> void:
 			if _tools_drawer != null:
 				_tools_drawer.set_ui_hidden(false)
 				_tools_drawer.set_drawer_open(false)
-			_apply_camera_orbit_deg(-18.0)
+			_apply_hero_camera_orbit_deg(HERO_CAMERA_YAW_START_DEG)
 
 
 func _apply_camera_orbit_deg(yaw_deg: float) -> void:
+	_apply_camera_orbit(CAMERA_TARGET, CAMERA_DISTANCE, CAMERA_HEIGHT, yaw_deg)
+
+
+func _apply_hero_camera_orbit_deg(yaw_deg: float) -> void:
+	_apply_camera_orbit(HERO_CAMERA_TARGET, HERO_CAMERA_DISTANCE, HERO_CAMERA_HEIGHT, yaw_deg)
+
+
+func _apply_camera_orbit(target: Vector3, distance: float, height: float, yaw_deg: float) -> void:
 	if _preview_camera == null or not enable_preview_camera:
 		return
 	var yaw_rad: float = deg_to_rad(yaw_deg)
 	var offset: Vector3 = Vector3(
-		sin(yaw_rad) * CAMERA_DISTANCE,
-		CAMERA_HEIGHT - CAMERA_TARGET.y,
-		cos(yaw_rad) * CAMERA_DISTANCE,
+		sin(yaw_rad) * distance,
+		height - target.y,
+		cos(yaw_rad) * distance,
 	)
-	_preview_camera.position = CAMERA_TARGET + offset
-	_preview_camera.look_at(CAMERA_TARGET, Vector3.UP)
+	_preview_camera.position = target + offset
+	_preview_camera.look_at(target, Vector3.UP)
 	_preview_camera.reset_physics_interpolation()
 
 

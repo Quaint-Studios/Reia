@@ -1,0 +1,57 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://gyms/_shared/shaders/gym_grid_biome_blend.gdshader" id="1_floor_blend_shader"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_floor_blend_shader")
+shader_parameter/base_color_a = Color(0.24, 0.25, 0.27, 1)
+shader_parameter/base_color_b = Color(0.27, 0.28, 0.3, 1)
+shader_parameter/minor_line_color = Color(0.4, 0.41, 0.44, 1)
+shader_parameter/major_line_color = Color(0.78, 0.74, 0.64, 1)
+shader_parameter/minor_spacing = 1.0
+shader_parameter/major_spacing = 4.0
+shader_parameter/minor_line_width = 0.025
+shader_parameter/major_line_width = 0.06
+shader_parameter/surface_roughness = 0.85
+shader_parameter/surface_metallic = 0.0
+shader_parameter/patch_blend = 1.0
+shader_parameter/patch_center = Vector2(-4, 0)
+shader_parameter/patch_half_size = Vector2(1.6, 1.4)
+shader_parameter/patch_corner_radius = 0.72
+shader_parameter/patch_warp_freq = 0.56
+shader_parameter/patch_warp_amp = 0.24
+shader_parameter/patch_edge_feather = 0.62
+shader_parameter/height_blend_weight = 0.72
+shader_parameter/height_blend_width = 0.34
+shader_parameter/grid_fringe_ghost = 0.44
+shader_parameter/grass_color_sunlit = Color(0.49, 0.6, 0.23, 1)
+shader_parameter/grass_color_mid = Color(0.24, 0.41, 0.19, 1)
+shader_parameter/grass_color_moss = Color(0.11, 0.25, 0.16, 1)
+shader_parameter/grass_color_warm_accent = Color(0.59, 0.58, 0.27, 1)
+shader_parameter/path_earth_color = Color(0.43, 0.35, 0.24, 1)
+shader_parameter/path_earth_deep = Color(0.29, 0.24, 0.18, 1)
+shader_parameter/grass_roughness_min = 0.84
+shader_parameter/grass_roughness_max = 0.9
+shader_parameter/grass_specular = 0.28
+shader_parameter/cobble_color_sandstone = Color(0.72, 0.59, 0.45, 1)
+shader_parameter/cobble_color_terracotta = Color(0.58, 0.38, 0.27, 1)
+shader_parameter/cobble_color_cream = Color(0.83, 0.74, 0.59, 1)
+shader_parameter/cobble_bevel_highlight = Color(0.96, 0.9, 0.78, 1)
+shader_parameter/cobble_bevel_highlight_strength = 0.05
+shader_parameter/cobble_scale = 2.65
+shader_parameter/cobble_jitter = 0.64
+shader_parameter/cobble_corner_roundness = 0.15
+shader_parameter/cobble_roughness_min = 0.7
+shader_parameter/cobble_roughness_max = 0.82
+shader_parameter/cobble_specular = 0.46
+shader_parameter/plinth_offset_x = 1.03
+shader_parameter/plinth_half_size = Vector2(0.24, 0.26)
+shader_parameter/crevice_tint = Color(0.29, 0.31, 0.45, 1)
+shader_parameter/crevice_tint_strength = 0.38
+shader_parameter/plinth_ao_strength = 0.52
+shader_parameter/ao_strength = 0.68
+shader_parameter/ao_light_affect = 0.22
+shader_parameter/cobble_height_meters = 0.022
+shader_parameter/grass_height_meters = 0.014
+shader_parameter/normal_strength = 0.9

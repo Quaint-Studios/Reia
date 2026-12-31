@@ -1,0 +1,27 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://gyms/_shared/shaders/reia_stylized_surface.gdshader" id="1_surface_shader"]
+
+[resource]
+shader = ExtResource("1_surface_shader")
+shader_parameter/base_color_bottom = Color(0.42, 0.36, 0.33, 1)
+shader_parameter/base_color_top = Color(0.74, 0.65, 0.54, 1)
+shader_parameter/crevice_tint = Color(0.24, 0.28, 0.43, 1)
+shader_parameter/crevice_tint_strength = 0.72
+shader_parameter/ao_strength = 0.74
+shader_parameter/ao_light_affect = 0.24
+shader_parameter/bevel_highlight_color = Color(0.94, 0.88, 0.77, 1)
+shader_parameter/bevel_highlight_strength = 0.3
+shader_parameter/variation_strength = 0.075
+shader_parameter/painterly_wavelength = 0.85
+shader_parameter/painterly_value_strength = 0.045
+shader_parameter/base_roughness = 0.78
+shader_parameter/roughness_min = 0.68
+shader_parameter/roughness_max = 0.88
+shader_parameter/specular_value = 0.38
+shader_parameter/moss_color_deep = Color(0.14, 0.3, 0.17, 1)
+shader_parameter/moss_color_sunlit = Color(0.4, 0.55, 0.21, 1)
+shader_parameter/top_moss_strength = 0.94
+shader_parameter/top_moss_threshold = 0.58
+shader_parameter/ground_moss_strength = 0.45
+shader_parameter/ground_moss_height = 0.15

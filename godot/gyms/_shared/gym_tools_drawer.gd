@@ -3,7 +3,7 @@ extends CanvasLayer
 
 ## Collapsible corner tools drawer for isolated test gyms.
 ## Provides live performance telemetry, optional simulation/player readouts,
-## and hotkeys (F1/backtick toggle, F2 reset, F3 latency profile, F4 smoke pass).
+## and hotkeys (F1/backtick toggle, F2 reset, F3 latency profile, F4 smoke pass, F5 floor patch).
 signal reset_requested
 signal latency_profile_changed(
 	profile: LatencyProfile,
@@ -13,6 +13,7 @@ signal latency_profile_changed(
 )
 signal lighting_cycle_requested
 signal smoke_pass_requested
+signal patch_toggle_requested
 
 enum LatencyProfile {
 	LAN_0MS,
@@ -47,6 +48,7 @@ var _drawer_open: bool = false
 var _ui_hidden: bool = false
 var _latency_profile: LatencyProfile = LatencyProfile.LAN_0MS
 var _lighting_label: String = "Daylight"
+var _patch_enabled: bool = true
 var _rust_tick_ms: float = -1.0
 var _player_telemetry_text: String = ""
 var _telemetry_accum: float = 0.0
@@ -87,6 +89,9 @@ var _last_frame_ms: float = 0.0
 )
 @onready var _smoke_pass_button: Button = (
 	get_node_or_null(CONTROLS_VBOX_PATH + "/SmokePassButton") as Button
+)
+@onready var _patch_button: Button = (
+	get_node_or_null(CONTROLS_VBOX_PATH + "/PatchButton") as Button
 )
 
 
@@ -133,6 +138,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_mark_input_handled()
 		KEY_F4:
 			trigger_smoke_pass()
+			_mark_input_handled()
+		KEY_F5:
+			trigger_patch_toggle()
 			_mark_input_handled()
 
 
@@ -196,6 +204,24 @@ func trigger_reset() -> void:
 
 func trigger_smoke_pass() -> void:
 	smoke_pass_requested.emit()
+
+
+func trigger_patch_toggle() -> void:
+	patch_toggle_requested.emit()
+
+
+func set_patch_enabled(enabled: bool) -> void:
+	_patch_enabled = enabled
+	_sync_patch_button()
+
+
+func is_patch_enabled() -> bool:
+	return _patch_enabled
+
+
+func get_patch_button_text() -> String:
+	var state_label: String = "On" if _patch_enabled else "Off"
+	return "Patch: %s (F5)" % state_label
 
 
 func set_lighting_label(label: String) -> void:
@@ -278,6 +304,12 @@ func _wire_signals() -> void:
 			trigger_smoke_pass,
 			"GymToolsDrawer.smoke_pass_button",
 		)
+	if _patch_button != null:
+		Signals.safe_connect(
+			_patch_button.pressed,
+			trigger_patch_toggle,
+			"GymToolsDrawer.patch_button",
+		)
 
 
 func _apply_styles() -> void:
@@ -313,6 +345,7 @@ func _apply_styles() -> void:
 		_latency_button,
 		_lighting_button,
 		_smoke_pass_button,
+		_patch_button,
 	]
 	for btn: Button in action_buttons:
 		if btn != null:
@@ -396,6 +429,7 @@ func _sync_ui() -> void:
 		_drawer_panel.visible = _drawer_open
 	_sync_latency_button()
 	_sync_lighting_button()
+	_sync_patch_button()
 	_sync_optional_telemetry()
 
 
@@ -407,6 +441,11 @@ func _sync_latency_button() -> void:
 func _sync_lighting_button() -> void:
 	if _lighting_button != null:
 		_lighting_button.text = "Lighting: %s" % _lighting_label
+
+
+func _sync_patch_button() -> void:
+	if _patch_button != null:
+		_patch_button.text = get_patch_button_text()
 
 
 func _sync_optional_telemetry() -> void:
