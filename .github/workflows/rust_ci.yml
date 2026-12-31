@@ -24,6 +24,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  CARGO_AUDIT_VERSION: "0.23.0"
+  CARGO_DENY_VERSION: "0.22.3"
+
 jobs:
   rust-check:
     name: Test & Lint (ubuntu-latest)
@@ -35,7 +39,7 @@ jobs:
 
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Rust Toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -60,13 +64,51 @@ jobs:
         run: cargo test --locked --all-targets
 
       - name: Cache cargo-audit
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cargo/bin/cargo-audit
-          key: ${{ runner.os }}-cargo-audit-v0.22.2
+          key: ${{ runner.os }}-cargo-audit-v${{ env.CARGO_AUDIT_VERSION }}
 
       - name: Install cargo-audit
-        run: which cargo-audit || cargo install cargo-audit --version 0.22.2 --locked
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.cargo/bin"
+          if [ ! -x "$HOME/.cargo/bin/cargo-audit" ]; then
+            rm -rf /tmp/cargo-audit.tgz /tmp/cargo-audit-bin
+            mkdir -p /tmp/cargo-audit-bin
+            curl -fsSL -o /tmp/cargo-audit.tgz \
+              "https://github.com/rustsec/rustsec/releases/download/cargo-audit/v${CARGO_AUDIT_VERSION}/cargo-audit-x86_64-unknown-linux-musl-v${CARGO_AUDIT_VERSION}.tgz"
+            tar -xzf /tmp/cargo-audit.tgz -C /tmp/cargo-audit-bin --strip-components=1
+            mv /tmp/cargo-audit-bin/cargo-audit "$HOME/.cargo/bin/cargo-audit"
+            chmod +x "$HOME/.cargo/bin/cargo-audit"
+            rm -rf /tmp/cargo-audit.tgz /tmp/cargo-audit-bin
+          fi
+          "$HOME/.cargo/bin/cargo-audit" --version
 
       - name: Audit Dependencies (Security Advisories)
         run: cargo audit
+
+      - name: Cache cargo-deny
+        uses: actions/cache@v6
+        with:
+          path: ~/.cargo/bin/cargo-deny
+          key: ${{ runner.os }}-cargo-deny-v${{ env.CARGO_DENY_VERSION }}
+
+      - name: Install cargo-deny
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.cargo/bin"
+          if [ ! -x "$HOME/.cargo/bin/cargo-deny" ]; then
+            rm -rf /tmp/cargo-deny.tar.gz /tmp/cargo-deny-bin
+            mkdir -p /tmp/cargo-deny-bin
+            curl -fsSL -o /tmp/cargo-deny.tar.gz \
+              "https://github.com/EmbarkStudios/cargo-deny/releases/download/${CARGO_DENY_VERSION}/cargo-deny-${CARGO_DENY_VERSION}-x86_64-unknown-linux-musl.tar.gz"
+            tar -xzf /tmp/cargo-deny.tar.gz -C /tmp/cargo-deny-bin --strip-components=1
+            mv /tmp/cargo-deny-bin/cargo-deny "$HOME/.cargo/bin/cargo-deny"
+            chmod +x "$HOME/.cargo/bin/cargo-deny"
+            rm -rf /tmp/cargo-deny.tar.gz /tmp/cargo-deny-bin
+          fi
+          "$HOME/.cargo/bin/cargo-deny" --version
+
+      - name: Check Dependencies (cargo-deny)
+        run: cargo deny --locked check

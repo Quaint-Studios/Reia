@@ -1,0 +1,160 @@
+name: Godot CI & Quality Gate
+
+on:
+  pull_request:
+    branches:
+      - master
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.8"
+  GDSCRIPT_FORMATTER_VERSION: "0.28.0"
+  PROJECT_PATH: godot
+
+jobs:
+  godot-check:
+    name: Godot Lint, Audit & Tests (ubuntu-24.04)
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Pull LFS Assets
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git lfs install --local
+          git lfs pull
+
+      - name: Setup Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Setup Rust Cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "./rust -> target"
+
+      - name: Build Rust GDExtension
+        run: |
+          set -euo pipefail
+          bash rust/build.sh
+          printf '{"commit_hash":"%s"}\n' "$(git rev-parse HEAD)" > "${PROJECT_PATH}/build/bin/manifest.json"
+
+      - name: Cache Godot Binary
+        uses: actions/cache@v6
+        with:
+          path: ~/.local/bin/godot
+          key: godot-bin-${{ runner.os }}-${{ env.GODOT_VERSION }}-stable
+
+      - name: Install Godot
+        run: |
+          set -euo pipefail
+          GODOT_BIN_DIR="$HOME/.local/bin"
+          mkdir -p "$GODOT_BIN_DIR" "$HOME/.config/godot"
+          if [ ! -x "$GODOT_BIN_DIR/godot" ]; then
+            rm -rf /tmp/godot.zip /tmp/godot-bin
+            curl -fsSL -o /tmp/godot.zip \
+              "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+            unzip -qo /tmp/godot.zip -d /tmp/godot-bin
+            mv "/tmp/godot-bin/Godot_v${GODOT_VERSION}-stable_linux.x86_64" "$GODOT_BIN_DIR/godot"
+            chmod +x "$GODOT_BIN_DIR/godot"
+            rm -rf /tmp/godot.zip /tmp/godot-bin
+          fi
+          echo "$GODOT_BIN_DIR" >> "$GITHUB_PATH"
+          "$GODOT_BIN_DIR/godot" --version
+
+      - name: Cache gdscript-formatter
+        uses: actions/cache@v6
+        with:
+          path: ~/.local/bin/gdscript-formatter
+          key: gdscript-formatter-${{ runner.os }}-${{ env.GDSCRIPT_FORMATTER_VERSION }}
+
+      - name: Install gdscript-formatter
+        run: |
+          set -euo pipefail
+          BIN_DIR="$HOME/.local/bin"
+          mkdir -p "$BIN_DIR"
+          if [ ! -x "$BIN_DIR/gdscript-formatter" ]; then
+            rm -rf /tmp/gdscript-formatter.zip /tmp/gdscript-formatter-bin
+            curl -fsSL -o /tmp/gdscript-formatter.zip \
+              "https://github.com/GDQuest/GDScript-formatter/releases/download/${GDSCRIPT_FORMATTER_VERSION}/gdscript-formatter-${GDSCRIPT_FORMATTER_VERSION}-linux-x86_64.zip"
+            unzip -qo /tmp/gdscript-formatter.zip -d /tmp/gdscript-formatter-bin
+            mv "/tmp/gdscript-formatter-bin/gdscript-formatter-${GDSCRIPT_FORMATTER_VERSION}-linux-x86_64" "$BIN_DIR/gdscript-formatter"
+            chmod +x "$BIN_DIR/gdscript-formatter"
+            rm -rf /tmp/gdscript-formatter.zip /tmp/gdscript-formatter-bin
+          fi
+          echo "$BIN_DIR" >> "$GITHUB_PATH"
+          "$BIN_DIR/gdscript-formatter" --version
+
+      - name: Check GDScript Formatting and Lint
+        working-directory: ./godot
+        run: |
+          set -euo pipefail
+          TARGETS=()
+          for dir in shared tests gyms features; do
+            if [ -d "$dir" ]; then
+              TARGETS+=("$dir")
+            fi
+          done
+          if [ "${#TARGETS[@]}" -eq 0 ]; then
+            echo "No GDScript check target directories found." >&2
+            exit 1
+          fi
+          gdscript-formatter --check --verify-structure --reorder-code "${TARGETS[@]}"
+          gdscript-formatter lint "${TARGETS[@]}"
+
+      - name: Import Godot Project
+        run: godot --headless --path "$PROJECT_PATH" --import --quit
+
+      - name: Run GDScript Audit (Strict Clean Directories)
+        run: |
+          set -euo pipefail
+          RES_TARGETS=()
+          for dir in shared tests gyms features; do
+            if [ -d "${PROJECT_PATH}/${dir}" ]; then
+              RES_TARGETS+=("res://${dir}")
+            fi
+          done
+          if [ "${#RES_TARGETS[@]}" -eq 0 ]; then
+            echo "No GDScript audit target directories found." >&2
+            exit 1
+          fi
+          godot --headless --debug --ignore-error-breaks --path "$PROJECT_PATH" \
+            -s res://tests/ci_script_audit.gd -- --fail-on-warnings "${RES_TARGETS[@]}"
+
+      - name: Run GDScript Audit (Full Project)
+        run: |
+          set -euo pipefail
+          godot --headless --debug --ignore-error-breaks --path "$PROJECT_PATH" \
+            -s res://tests/ci_script_audit.gd
+
+      - name: Run GdUnit4 Unit Tests
+        run: |
+          set -euo pipefail
+          godot --headless --path "$PROJECT_PATH" \
+            -s res://addons/gdUnit4/bin/GdUnitCmdTool.gd \
+            -a res://tests/unit --ignoreHeadlessMode -c
+
+  reuse-lint:
+    name: REUSE Compliance (ubuntu-24.04)
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+
+      - name: REUSE Compliance Check
+        uses: fsfe/reuse-action@v6
