@@ -70,7 +70,6 @@ res://
 │   │   │   ├── ui_colors.gd            # Global color namespace registry (UIColors.Base.PURE_WHITE)
 │   │   │   ├── ui_window_manager.gd    # Handles Z-sorting, window dragging, focus
 │   │   │   ├── ui_event_bus.gd         # Routes UI clicks to the ECS Command Buffer
-│   │   │   ├── ui_utils.gd             # Signal error handling and connection helpers
 │   │   │   └── ui_tooltip_manager.gd   # Global tooltip singleton
 │   │   │
 │   │   ├── themes/                     # Programmatic Styling (ThemeGen)
@@ -1025,50 +1024,56 @@ func _process(_delta: float) -> void:
 
 ## 14\. Resilient Signal Handling & Error Logging
 
-At MMO scale, debugging disconnected signals or silent runtime crashes is a major bottleneck. Furthermore, standard `connect()` calls in Godot 4 return an `Error` integer that is frequently discarded, blinding developers to failed UI state changes.
+Standard `Signal.connect()` calls in Godot 4 return an `Error` value that is easy to ignore, leaving broken signal wiring silent at runtime.
 
-### 14.1 Safe Connections Utility
+### 14.1 Shared Signal Helper (`res://shared/signals.gd`)
 
-Instead of using raw `connect()`, all UI components and Observers use a centralized utility function: `ui_utils.safe_connect()`.
+Client, server, and core scripts use the shared helper `Signals.safe_connect()` in `res://shared/signals.gd` instead of calling `connect()` directly. Keeping it under `res://shared/` lets server and core scripts share the same helper without depending on client UI code.
 
-This intercepts the discarded value and provides crucial hook points for client-side telemetry. If a player cannot click "Login" because the signal failed, the telemetry server is instantly notified.
+`Signals.safe_connect()` checks for a non-empty `context` string, a non-null `Signal`, and a valid `Callable`, skips duplicate connections idempotently, supports optional Godot connection `flags` (such as `CONNECT_ONE_SHOT`), and reports invalid inputs or failed connections with both `push_error()` and `assert()`.
 
 ```gdscript
-## res://client/ui/core/ui_utils.gd
-class_name UIUtils
+# res://shared/signals.gd
+class_name Signals
+extends RefCounted
 
-## Safely connects a UI signal and handles all logging.
-## Returns true if successful or already connected.
-static func safe_connect(signal_obj: Signal, callable: Callable, context: String = "Unknown UI") -> bool:
-    # Prevent double-connections gracefully without crashing
-    if signal_obj.is_connected(callable):
-        push_warning("[%s] Signal already connected to %s" % [context, callable.get_method()])
-        return true
 
-    var err = signal_obj.connect(callable)
+static func safe_connect(sig: Signal, callable: Callable, context: String, flags: int = 0) -> void:
+    if context.is_empty():
+        var msg: String = "Signals.safe_connect requires a context string"
+        push_error(msg)
+        assert(false, msg)
+        return
+    if sig.is_null():
+        var msg: String = "Signals.safe_connect requires a non-null signal in %s" % context
+        push_error(msg)
+        assert(false, msg)
+        return
+    if not callable.is_valid():
+        var msg: String = "Signals.safe_connect requires a valid callable in %s" % context
+        push_error(msg)
+        assert(false, msg)
+        return
 
+    if sig.is_connected(callable):
+        return
+
+    var err: Error = sig.connect(callable, flags) as Error
     if err != OK:
-        # At MMO scale, this is where we dispatch to our telemetry/log server
-        var error_msg = "[%s] UI Connection Failed! Method: %s | Error: %s" % [context, callable.get_method(), error_string(err)]
-        push_error(error_msg)
-
-        # Example: ServerLog.send_client_error(error_msg)
-        return false
-
-    return true
+        var msg: String = "Signals.safe_connect failed (%s) in %s" % [error_string(err), context]
+        push_error(msg)
+        assert(false, msg)
 ```
 
-### 14.2 Defensive Programming (Assertions)
+### 14.2 Defensive Programming (Assertions and Release-Safe Errors)
 
-To further reduce complex branching, the architecture mandates the extensive use of `assert()` within the `_init()` and `_ready()` functions of Atoms and Molecules.
+Use `assert()` inside `_init()` and `_ready()` to catch broken invariants early during development (for example, a required node or texture missing from a scene).
 
-Assertions act as strict contracts. They ensure that logic errors (e.g., a button missing its required decoration texture) are caught immediately with a bright red crash during local development.
-
-Crucially, **Godot automatically strips all `assert()` calls from the final exported Release build.** This guarantees flawless code hygiene in development with exactly zero performance cost in production.
+Godot strips `assert()` calls from exported release builds, so they add no runtime overhead in shipped builds. When a failure can still happen at runtime or across external boundaries, pair `push_error()` with `assert()` as `Signals.safe_connect()` does: debug runs stop immediately, while release builds log the failure and return safely.
 
 ```gdscript
-# Inside main_menu_button.gd
-func _ready():
-    assert(decoration_texture != null, "MainMenuButton requires a decoration texture assigned in the Inspector!")
-    UIUtils.safe_connect(pressed, _on_button_pressed, "MainMenuButton")
+# Example usage in a UI component
+func _ready() -> void:
+    assert(decoration_texture != null, "MainMenuButton requires a decoration texture assigned in the Inspector.")
+    Signals.safe_connect(pressed, _on_button_pressed, "MainMenuButton pressed")
 ```

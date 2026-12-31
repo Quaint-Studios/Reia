@@ -50,34 +50,8 @@ If you are new to the project, please read the [Getting Started Guide](GETTING_S
 
 
 ## Contributing
-If there's anything in the [Roadmap](/docs/ROADMAP.md) you want to work on then here's how you can help.
 
-1. Create an issue specifically for that task.
-2. Fork the repository.
-3. Create a branch with the following format:
-     - ❌ makosai
-     - ❌ makosai/change-the-layout-of-buttons
-     - ✔️ makosai/main-menu
-     - ✔️ makosai/keybindings
-     - ✔️ makosai/multiplayer
-     - ✔️ makosai/art
-
-    > **a.** Your username/the-root-focus where the root focus is something that you could build upon in the future.
-    > 
-    > **b.** You can add more art, you can improve the multiplayer, there will sometimes be more keybindings, and the main-menu may change over time.
-    > 
-    > **c.** It shouldn't be overly specific either.
-3. Follow the existing commit patterns:
-     - ❌ fix the attack state
-     - ❌ Fixed the attack state
-     - ❌ Fix the attack state (missing period)
-     - ✔️ Fix the attack state.
-     - ✔️ Update the Main Menu UI.
-     - ✔️ Change the player speed.
-     - ✔️ Read the player position on load.
-     - ✔️ Remove the ability to walk.
-  The length of the commit doesn't matter. Just don't go overboard. If it's a long commit, then summarize it and then put the rest of the information in the description of the commit.
-5. Create a pull-request and done!
+If you see something in [docs/ROADMAP.md](/docs/ROADMAP.md) you want to work on, or have a fix or improvement to share, read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. It covers our `username/root-focus` branch naming, plain-English lowercase commit conventions, and local checks. All pull requests require signing the Quaint Studios LLC Individual Contributor License Agreement via CLA Assistant (email `opensource@playreia.com` with any CLA or licensing questions).
 
 ## About this Project
 
@@ -240,3 +214,5 @@ Want to support development? [Sponsor us on Open Collective!](https://opencollec
 Reia is licensed under the GNU Affero General Public License v3.0 only (`AGPL-3.0-only`). See [LICENSE](LICENSE) for the full license text.
 
 Third-party attributions and bundled asset licenses are documented in [NOTICE.md](NOTICE.md) and mapped in [REUSE.toml](REUSE.toml) with license texts in `LICENSES/`. Official Quaint Studios LLC and Reia (TM) branding assets under `godot/client/assets/icons/branding/` are governed by [LICENSES/LicenseRef-Reia-Branding.txt](LICENSES/LicenseRef-Reia-Branding.txt).
+
+Contributors submitting pull requests also sign the Quaint Studios LLC Individual Contributor License Agreement; see [CONTRIBUTING.md](CONTRIBUTING.md#contributor-license-agreement-cla) for details.

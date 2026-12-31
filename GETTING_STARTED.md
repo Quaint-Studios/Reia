@@ -11,6 +11,7 @@ Welcome to Reia! This guide will walk you through setting up the project step-by
 - [Step 2: Opening the Project in Godot Engine](#step-2-opening-the-project-in-godot-engine)
 - [Step 3: Rust Backend & Binary Updates](#step-3-rust-backend--binary-updates)
 - [Step 4: Compiling Rust from Source (Optional)](#step-4-compiling-rust-from-source-optional)
+- [Step 5: Contributor Formatting, Linting & Testing Tools (Optional)](#step-5-contributor-formatting-linting--testing-tools-optional)
 - [Troubleshooting & Common Pitfalls](#troubleshooting--common-pitfalls)
 
 ---
@@ -28,8 +29,10 @@ Before getting started, ensure you have the following tools installed on your sy
 
 ## Step 1: Downloading & Cloning the Repository
 
-> **CRITICAL WARNING FOR ZIP DOWNLOADS:**  
-> **Do not download this repository as a ZIP file using GitHub's "Download ZIP" button.**  
+> **CRITICAL WARNING FOR ZIP DOWNLOADS:**
+>
+> **Do not download this repository as a ZIP file using GitHub's "Download ZIP" button.**
+>
 > Downloading a ZIP bypasses Git LFS and Git Submodules. As a result, all binary assets (textures, audio, 3D models) will remain 100-byte text pointer files, and essential plugins like `gecs` will be missing. This will cause errors and prevent you from starting the game.
 
 ### 1. Initialize Git LFS
@@ -102,40 +105,140 @@ If you plan to modify code inside `rust/` (such as spatial queries, networking, 
 
 - Install the Rust toolchain via [rustup.rs](https://rustup.rs/).
 
+Both `rust/build.bat` (Windows) and `rust/build.sh` (Linux and macOS) work from either the repository root or `rust/`, and both pass `--locked` by default so builds match `rust/Cargo.lock`.
+
 ### Windows Build
 
-Run the build script from the root or `rust/` directory:
+Run the build script from the repository root (or run `build.bat` from `rust/`):
 
 ```cmd
-cd rust
-build.bat
+rust\build.bat
 ```
 
 For a release build:
 
 ```cmd
-cd rust
-build.bat release
+rust\build.bat release
 ```
 
 ### Linux / macOS Build
 
-Make the script executable and run it:
+Make the script executable once if needed, then run it from the repository root (or run `./build.sh` from `rust/`):
 
 ```bash
-cd rust
-chmod +x build.sh
-./build.sh
+chmod +x rust/build.sh
+./rust/build.sh
 ```
 
 For a release build:
 
 ```bash
-cd rust
-./build.sh release
+./rust/build.sh release
 ```
 
-The script will compile the library and output the compiled binary into `godot/build/bin/`.
+The script compiles the library and outputs the binary into `godot/build/bin/`.
+
+---
+
+## Step 5: Contributor Formatting, Linting & Testing Tools (Optional)
+
+Players do not need these tools to run Reia. If you plan to open pull requests, install the tools below so you can run the repository's formatting, lint, test, and license checks locally.
+
+### GDScript Formatter & Linter (`GDQuest/GDScript-formatter`)
+
+Install `gdscript-formatter` using one of these methods:
+
+- Windows (WinGet):
+
+  ```cmd
+  winget install --id=GDQuest.GDScript.Formatter -e
+  ```
+
+- Windows (Scoop):
+
+  ```cmd
+  scoop install extras/gdscript-formatter
+  ```
+
+- Linux, macOS, or manual install: download a release binary from [GDQuest/GDScript-formatter releases](https://github.com/GDQuest/GDScript-formatter/releases) and place `gdscript-formatter` on your `PATH`.
+
+Run checks from inside `godot/` so the tool picks up `godot/.editorconfig` (tab indentation, LF line endings, and 100-column line wrapping):
+
+```bash
+cd godot
+gdscript-formatter --check
+gdscript-formatter lint
+```
+
+Pass specific paths to check only your changes, or `--exclude addons` to skip third-party addons:
+
+```bash
+gdscript-formatter --check --exclude addons .
+gdscript-formatter lint --exclude addons .
+```
+
+### Godot Headless Script Audit (`res://tests/ci_script_audit.gd`)
+
+The audit script loads project `.gd` scripts and `.tscn` scenes headlessly to catch parse errors, compile failures, broken dependencies, and warnings. Run it from the repository root:
+
+```bash
+godot --headless --debug --ignore-error-breaks --path godot -s res://tests/ci_script_audit.gd
+```
+
+The `--ignore-error-breaks` flag keeps headless Godot from pausing in the interactive debugger when it encounters a parse error.
+
+Pass optional audit flags after `--`:
+
+```bash
+# Treat warnings as errors on a specific path
+godot --headless --debug --ignore-error-breaks --path godot -s res://tests/ci_script_audit.gd -- --fail-on-warnings res://shared/
+
+# Audit only .gd scripts (skip .tscn scenes)
+godot --headless --debug --ignore-error-breaks --path godot -s res://tests/ci_script_audit.gd -- --scripts-only
+```
+
+### Godot Unit Tests (`GdUnit4`)
+
+`GdUnit4` is already bundled in `godot/addons/gdUnit4/`. On a fresh clone, run a headless import once so Godot generates its `.godot/` cache:
+
+```bash
+godot --headless --path godot --import --quit
+```
+
+Then run the unit test suite from the repository root:
+
+```bash
+godot --headless --path godot -s res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a res://tests/unit --ignoreHeadlessMode -c
+```
+
+### Rust Dependency & License Checks (`cargo-deny`, `reuse`)
+
+Install `cargo-deny` to validate Rust crate licenses, bans, advisories, and sources against `rust/deny.toml`:
+
+```bash
+cargo install --locked cargo-deny
+cargo deny --manifest-path rust/Cargo.toml check
+```
+
+Install the `reuse` tool with [uv](https://docs.astral.sh/uv/) to check `REUSE.toml` and `LICENSES/` coverage across the repository:
+
+- Windows:
+
+  ```cmd
+  uv tool install "reuse[charset-normalizer]"
+  ```
+
+- Linux / macOS:
+
+  ```bash
+  uv tool install reuse
+  ```
+
+Then run from the repository root:
+
+```bash
+reuse lint
+```
 
 ---
 
