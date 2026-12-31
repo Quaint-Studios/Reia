@@ -1,0 +1,135 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://gyms/_shared/gym_tools_drawer.gd" id="1_script"]
+
+[node name="GymToolsDrawer" type="CanvasLayer"]
+layer = 100
+script = ExtResource("1_script")
+
+[node name="HudRoot" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="TogglePillButton" type="Button" parent="HudRoot"]
+custom_minimum_size = Vector2(108, 48)
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -124.0
+offset_top = 16.0
+offset_right = -16.0
+offset_bottom = 64.0
+grow_horizontal = 0
+text = "Tools"
+
+[node name="DrawerPanel" type="PanelContainer" parent="HudRoot"]
+visible = false
+custom_minimum_size = Vector2(396, 0)
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -412.0
+offset_top = 16.0
+offset_right = -16.0
+offset_bottom = 64.0
+grow_horizontal = 0
+
+[node name="ContentMargin" type="MarginContainer" parent="HudRoot/DrawerPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 16
+
+[node name="MainVBox" type="VBoxContainer" parent="HudRoot/DrawerPanel/ContentMargin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="HeaderRow" type="HBoxContainer" parent="HudRoot/DrawerPanel/ContentMargin/MainVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TitleLabel" type="Label" parent="HudRoot/DrawerPanel/ContentMargin/MainVBox/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Tools"
+
+[node name="HideButton" type="Button" parent="HudRoot/DrawerPanel/ContentMargin/MainVBox/HeaderRow"]
+custom_minimum_size = Vector2(76, 44)
+layout_mode = 2
+text = "Hide"
+
+[node name="CloseButton" type="Button" parent="HudRoot/DrawerPanel/ContentMargin/MainVBox/HeaderRow"]
+custom_minimum_size = Vector2(118, 44)
+layout_mode = 2
+text = "Close (F1)"
+
+[node name="HeaderDivider" type="HSeparator" parent="HudRoot/DrawerPanel/ContentMargin/MainVBox"]
+layout_mode = 2
+
+[node name="TelemetryHeading" type="Label" parent="HudRoot/DrawerPanel/ContentMargin/MainVBox"]
+layout_mode = 2
+text = "TELEMETRY"
+
+[node name="TelemetryBox" type="PanelContainer" parent="HudRoot/DrawerPanel/ContentMargin/MainVBox"]
+layout_mode = 2
+
+[node name="TelemetryMargin" type="MarginContainer" parent="HudRoot/DrawerPanel/ContentMargin/MainVBox/TelemetryBox"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="TelemetryVBox" type="VBoxContainer" parent="HudRoot/DrawerPanel/ContentMargin/MainVBox/TelemetryBox/TelemetryMargin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="PerfLabel" type="Label" parent="HudRoot/DrawerPanel/ContentMargin/MainVBox/TelemetryBox/TelemetryMargin/TelemetryVBox"]
+layout_mode = 2
+text = "FPS: 0  |  Frame: 0.0 ms
+Physics: 60 Hz  |  Draws: 0"
+
+[node name="RustTickLabel" type="Label" parent="HudRoot/DrawerPanel/ContentMargin/MainVBox/TelemetryBox/TelemetryMargin/TelemetryVBox"]
+visible = false
+layout_mode = 2
+
+[node name="PlayerTelemetryLabel" type="Label" parent="HudRoot/DrawerPanel/ContentMargin/MainVBox/TelemetryBox/TelemetryMargin/TelemetryVBox"]
+visible = false
+layout_mode = 2
+autowrap_mode = 2
+
+[node name="ControlsHeading" type="Label" parent="HudRoot/DrawerPanel/ContentMargin/MainVBox"]
+layout_mode = 2
+text = "CONTROLS"
+
+[node name="ControlsVBox" type="VBoxContainer" parent="HudRoot/DrawerPanel/ContentMargin/MainVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ResetButton" type="Button" parent="HudRoot/DrawerPanel/ContentMargin/MainVBox/ControlsVBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+text = "Reset (F2)"
+
+[node name="LatencyButton" type="Button" parent="HudRoot/DrawerPanel/ContentMargin/MainVBox/ControlsVBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+text = "Latency: 0ms LAN (F3)"
+
+[node name="LightingButton" type="Button" parent="HudRoot/DrawerPanel/ContentMargin/MainVBox/ControlsVBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+text = "Lighting: Daylight"
+
+[node name="SmokePassButton" type="Button" parent="HudRoot/DrawerPanel/ContentMargin/MainVBox/ControlsVBox"]
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+text = "Smoke Pass (F4)"

@@ -1,0 +1,30 @@
+[gd_resource type="ShaderMaterial" load_steps=2 format=3]
+
+[ext_resource type="Shader" path="res://gyms/_shared/shaders/reia_stylized_surface.gdshader" id="1_stylized_shader"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_stylized_shader")
+shader_parameter/base_color_bottom = Color(0.56, 0.37, 0.28, 1)
+shader_parameter/base_color_top = Color(0.84, 0.72, 0.56, 1)
+shader_parameter/height_gradient_min = 0.0
+shader_parameter/height_gradient_max = 1.0
+shader_parameter/crevice_tint = Color(0.32, 0.3, 0.44, 1)
+shader_parameter/crevice_tint_strength = 0.85
+shader_parameter/ao_strength = 0.75
+shader_parameter/ao_light_affect = 0.25
+shader_parameter/bevel_highlight_color = Color(0.95, 0.89, 0.77, 1)
+shader_parameter/bevel_highlight_strength = 0.16
+shader_parameter/bevel_roughness_delta = 0.06
+shader_parameter/variation_strength = 0.05
+shader_parameter/painterly_wavelength = 1.25
+shader_parameter/painterly_value_strength = 0.03
+shader_parameter/painterly_roughness_strength = 0.05
+shader_parameter/base_roughness = 0.78
+shader_parameter/roughness_min = 0.68
+shader_parameter/roughness_max = 0.88
+shader_parameter/metallic_value = 0.0
+shader_parameter/specular_value = 0.4
+shader_parameter/use_vertex_masks = true
+shader_parameter/use_orm_texture = false
+shader_parameter/orm_uv_scale = 1.0

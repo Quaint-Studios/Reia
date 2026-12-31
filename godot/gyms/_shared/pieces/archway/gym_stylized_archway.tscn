@@ -1,0 +1,14 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://gyms/_shared/pieces/archway/gym_stylized_archway.gd" id="1_archway_script"]
+[ext_resource type="Material" path="res://gyms/_shared/materials/mat_karst_arch_masonry.tres" id="2_masonry_mat"]
+[ext_resource type="Material" path="res://gyms/_shared/materials/mat_karst_arch_trim.tres" id="3_trim_mat"]
+
+[node name="GymStylizedArchway" type="StaticBody3D"]
+collision_layer = 1
+collision_mask = 0
+script = ExtResource("1_archway_script")
+masonry_material = ExtResource("2_masonry_mat")
+trim_material = ExtResource("3_trim_mat")
+
+[node name="ArchMesh" type="MeshInstance3D" parent="."]

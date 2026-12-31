@@ -1,0 +1,300 @@
+[gd_scene load_steps=30 format=3]
+
+[ext_resource type="Script" path="res://gyms/_shared/gym_metrics_stage.gd" id="1_stage_script"]
+[ext_resource type="Shader" path="res://gyms/_shared/gym_grid.gdshader" id="2_grid_shader"]
+[ext_resource type="PackedScene" path="res://gyms/_shared/gym_tools_drawer.tscn" id="3_tools_drawer"]
+[ext_resource type="PackedScene" path="res://gyms/_shared/pieces/archway/gym_stylized_archway.tscn" id="4_stylized_archway"]
+
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_sky"]
+sky_top_color = Color(0.2, 0.46, 0.86, 1)
+sky_horizon_color = Color(0.7, 0.85, 0.97, 1)
+ground_bottom_color = Color(0.28, 0.36, 0.58, 1)
+ground_horizon_color = Color(0.56, 0.66, 0.82, 1)
+
+[sub_resource type="Sky" id="Sky_stage"]
+sky_material = SubResource("ProceduralSkyMaterial_sky")
+
+[sub_resource type="Environment" id="Environment_stage"]
+background_mode = 2
+sky = SubResource("Sky_stage")
+ambient_light_source = 3
+ambient_light_color = Color(0.46, 0.58, 0.88, 1)
+ambient_light_sky_contribution = 0.65
+ambient_light_energy = 0.7
+tonemap_mode = 4
+tonemap_exposure = 1.04
+tonemap_agx_white = 8.0
+tonemap_agx_contrast = 1.16
+ssao_enabled = true
+ssao_radius = 0.8
+ssao_intensity = 1.25
+ssao_power = 1.4
+ssao_light_affect = 0.15
+ssil_enabled = true
+ssil_radius = 3.5
+ssil_intensity = 0.85
+ssil_sharpness = 0.9
+glow_enabled = true
+glow_normalized = true
+glow_intensity = 0.4
+glow_bloom = 0.06
+glow_hdr_threshold = 1.05
+adjustment_enabled = true
+adjustment_saturation = 1.12
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_floor"]
+size = Vector3(64, 1, 64)
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_floor"]
+size = Vector2(64, 64)
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_floor"]
+render_priority = 0
+shader = ExtResource("2_grid_shader")
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_mannequin"]
+radius = 0.35
+height = 1.75
+radial_segments = 32
+rings = 8
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mannequin"]
+albedo_color = Color(0.82, 0.8, 0.76, 1)
+roughness = 0.82
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_mannequin_plinth"]
+top_radius = 0.36
+bottom_radius = 0.39
+height = 0.03
+radial_segments = 32
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mannequin_plinth"]
+albedo_color = Color(0.28, 0.3, 0.34, 1)
+roughness = 0.78
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_mannequin_waist"]
+top_radius = 0.353
+bottom_radius = 0.353
+height = 0.018
+radial_segments = 32
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mannequin_waist"]
+albedo_color = Color(0.6, 0.58, 0.54, 1)
+roughness = 0.84
+
+[sub_resource type="PrismMesh" id="PrismMesh_mannequin_chevron"]
+size = Vector3(0.24, 0.16, 0.022)
+
+[sub_resource type="BoxMesh" id="BoxMesh_step_05m"]
+size = Vector3(1, 0.5, 1)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_step_05m"]
+albedo_color = Color(0.72, 0.66, 0.56, 1)
+roughness = 0.82
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_step_05m"]
+size = Vector3(1, 0.5, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_wall_1m"]
+size = Vector3(1, 1, 0.5)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wall_1m"]
+albedo_color = Color(0.68, 0.66, 0.62, 1)
+roughness = 0.85
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_wall_1m"]
+size = Vector3(1, 1, 0.5)
+
+[sub_resource type="BoxMesh" id="BoxMesh_wall_2m"]
+size = Vector3(1, 2, 0.5)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wall_2m"]
+albedo_color = Color(0.56, 0.55, 0.53, 1)
+roughness = 0.85
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_wall_2m"]
+size = Vector3(1, 2, 0.5)
+
+[sub_resource type="BoxMesh" id="BoxMesh_wall_4m"]
+size = Vector3(1, 4, 0.5)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wall_4m"]
+albedo_color = Color(0.44, 0.45, 0.47, 1)
+roughness = 0.85
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_wall_4m"]
+size = Vector3(1, 4, 0.5)
+
+[node name="GymMetricsStage" type="Node3D"]
+script = ExtResource("1_stage_script")
+
+[node name="EnvironmentRig" type="Node3D" parent="."]
+
+[node name="StageEnvironment" type="WorldEnvironment" parent="EnvironmentRig"]
+environment = SubResource("Environment_stage")
+
+[node name="SunLight" type="DirectionalLight3D" parent="EnvironmentRig"]
+transform = Transform3D(0.848048, -0.354558, 0.393797, 0, 0.743145, 0.669131, -0.529919, -0.567455, 0.630222, 0, 8, 0)
+light_color = Color(1, 0.95, 0.86, 1)
+light_energy = 1.5
+shadow_enabled = true
+shadow_bias = 0.05
+shadow_normal_bias = 1.5
+shadow_blur = 1.4
+
+[node name="RimLight" type="DirectionalLight3D" parent="EnvironmentRig"]
+light_energy = 0.0
+sky_mode = 1
+
+[node name="FloorBody" type="StaticBody3D" parent="."]
+
+[node name="FloorCollision" type="CollisionShape3D" parent="FloorBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+shape = SubResource("BoxShape3D_floor")
+
+[node name="FloorMesh" type="MeshInstance3D" parent="FloorBody"]
+mesh = SubResource("PlaneMesh_floor")
+surface_material_override/0 = SubResource("ShaderMaterial_floor")
+
+[node name="ScaleRulers" type="Node3D" parent="."]
+
+[node name="ScaleMannequin" type="Node3D" parent="ScaleRulers"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5, 0, 0)
+
+[node name="BodyMesh" type="MeshInstance3D" parent="ScaleRulers/ScaleMannequin"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.875, 0)
+mesh = SubResource("CapsuleMesh_mannequin")
+surface_material_override/0 = SubResource("StandardMaterial3D_mannequin")
+
+[node name="BasePlinthMesh" type="MeshInstance3D" parent="ScaleRulers/ScaleMannequin"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.015, 0)
+mesh = SubResource("CylinderMesh_mannequin_plinth")
+surface_material_override/0 = SubResource("StandardMaterial3D_mannequin_plinth")
+
+[node name="WaistRingMesh" type="MeshInstance3D" parent="ScaleRulers/ScaleMannequin"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+mesh = SubResource("CylinderMesh_mannequin_waist")
+surface_material_override/0 = SubResource("StandardMaterial3D_mannequin_waist")
+
+[node name="ForwardChevronMesh" type="MeshInstance3D" parent="ScaleRulers/ScaleMannequin"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0.011, 0.5)
+mesh = SubResource("PrismMesh_mannequin_chevron")
+surface_material_override/0 = SubResource("StandardMaterial3D_mannequin_plinth")
+
+[node name="MannequinLabel" type="Label3D" parent="ScaleRulers/ScaleMannequin"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.08, 0)
+pixel_size = 0.0055
+billboard = 1
+modulate = Color(0.98, 0.97, 0.94, 1)
+outline_modulate = Color(0.08, 0.1, 0.13, 0.95)
+text = "1.75m"
+font_size = 48
+outline_size = 12
+
+[node name="StepBlock05m" type="StaticBody3D" parent="ScaleRulers"]
+
+[node name="Mesh" type="MeshInstance3D" parent="ScaleRulers/StepBlock05m"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.25, 0)
+mesh = SubResource("BoxMesh_step_05m")
+surface_material_override/0 = SubResource("StandardMaterial3D_step_05m")
+
+[node name="Collision" type="CollisionShape3D" parent="ScaleRulers/StepBlock05m"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.25, 0)
+shape = SubResource("BoxShape3D_step_05m")
+
+[node name="Label" type="Label3D" parent="ScaleRulers/StepBlock05m"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.82, 0)
+pixel_size = 0.0055
+billboard = 1
+modulate = Color(0.98, 0.97, 0.94, 1)
+outline_modulate = Color(0.08, 0.1, 0.13, 0.95)
+text = "0.5m"
+font_size = 48
+outline_size = 12
+
+[node name="Wall1m" type="StaticBody3D" parent="ScaleRulers"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0, -0.5)
+
+[node name="Mesh" type="MeshInstance3D" parent="ScaleRulers/Wall1m"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+mesh = SubResource("BoxMesh_wall_1m")
+surface_material_override/0 = SubResource("StandardMaterial3D_wall_1m")
+
+[node name="Collision" type="CollisionShape3D" parent="ScaleRulers/Wall1m"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+shape = SubResource("BoxShape3D_wall_1m")
+
+[node name="Label" type="Label3D" parent="ScaleRulers/Wall1m"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.32, 0)
+pixel_size = 0.0055
+billboard = 1
+modulate = Color(0.98, 0.97, 0.94, 1)
+outline_modulate = Color(0.08, 0.1, 0.13, 0.95)
+text = "1m"
+font_size = 48
+outline_size = 12
+
+[node name="Wall2m" type="StaticBody3D" parent="ScaleRulers"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.5, 0, -0.5)
+
+[node name="Mesh" type="MeshInstance3D" parent="ScaleRulers/Wall2m"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+mesh = SubResource("BoxMesh_wall_2m")
+surface_material_override/0 = SubResource("StandardMaterial3D_wall_2m")
+
+[node name="Collision" type="CollisionShape3D" parent="ScaleRulers/Wall2m"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
+shape = SubResource("BoxShape3D_wall_2m")
+
+[node name="Label" type="Label3D" parent="ScaleRulers/Wall2m"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.32, 0)
+pixel_size = 0.0055
+billboard = 1
+modulate = Color(0.98, 0.97, 0.94, 1)
+outline_modulate = Color(0.08, 0.1, 0.13, 0.95)
+text = "2m"
+font_size = 48
+outline_size = 12
+
+[node name="Wall4m" type="StaticBody3D" parent="ScaleRulers"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.5, 0, -0.5)
+
+[node name="Mesh" type="MeshInstance3D" parent="ScaleRulers/Wall4m"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0)
+mesh = SubResource("BoxMesh_wall_4m")
+surface_material_override/0 = SubResource("StandardMaterial3D_wall_4m")
+
+[node name="Collision" type="CollisionShape3D" parent="ScaleRulers/Wall4m"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2, 0)
+shape = SubResource("BoxShape3D_wall_4m")
+
+[node name="Label" type="Label3D" parent="ScaleRulers/Wall4m"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.32, 0)
+pixel_size = 0.0055
+billboard = 1
+modulate = Color(0.98, 0.97, 0.94, 1)
+outline_modulate = Color(0.08, 0.1, 0.13, 0.95)
+text = "4m"
+font_size = 48
+outline_size = 12
+
+[node name="DoorwayArchway" parent="ScaleRulers" instance=ExtResource("4_stylized_archway")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, 0, 0)
+
+[node name="DoorwayLabel" type="Label3D" parent="ScaleRulers/DoorwayArchway"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.28, 0)
+pixel_size = 0.0055
+billboard = 1
+modulate = Color(0.98, 0.97, 0.94, 1)
+outline_modulate = Color(0.08, 0.1, 0.13, 0.95)
+text = "1.6m x 2.4m"
+font_size = 48
+outline_size = 12
+
+[node name="PreviewCamera" type="Camera3D" parent="."]
+physics_interpolation_mode = 2
+transform = Transform3D(1, 0, 0, 0, 0.993949, 0.10984, 0, -0.10984, 0.993949, 0.55, 2.65, 8.6)
+fov = 52.0
+current = true
+
+[node name="GymToolsDrawer" parent="." instance=ExtResource("3_tools_drawer")]
