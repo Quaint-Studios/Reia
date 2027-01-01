@@ -1,6 +1,7 @@
 use godot::prelude::*;
 
 pub mod db;
+pub mod ecs;
 pub mod ffi;
 pub mod math;
 pub mod net;
