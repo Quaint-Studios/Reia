@@ -25,6 +25,7 @@ jobs:
   godot-check:
     name: Godot Lint, Audit & Tests (ubuntu-24.04)
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
 
     steps:
       - name: Checkout Code
@@ -116,8 +117,16 @@ jobs:
           gdscript-formatter --check --verify-structure --reorder-code "${TARGETS[@]}"
           gdscript-formatter lint "${TARGETS[@]}"
 
+      - name: Cache Godot Imported Assets
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.PROJECT_PATH }}/.godot/
+          key: godot-import-${{ runner.os }}-${{ env.GODOT_VERSION }}-${{ hashFiles('godot/project.godot', 'godot/reia.gdextension', 'godot/**/*.import', 'godot/**/*.gd', 'godot/**/*.tscn') }}
+          restore-keys: |
+            godot-import-${{ runner.os }}-${{ env.GODOT_VERSION }}-
+
       - name: Import Godot Project
-        run: godot --headless --path "$PROJECT_PATH" --import --quit
+        run: python3 scripts/ci_godot_import.py "$PROJECT_PATH" --timeout 300 --verbose
 
       - name: Run GDScript Audit (Strict Clean Directories)
         run: |
@@ -151,6 +160,7 @@ jobs:
   reuse-lint:
     name: REUSE Compliance (ubuntu-24.04)
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
 
     steps:
       - name: Checkout Code

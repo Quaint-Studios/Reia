@@ -30,6 +30,7 @@ jobs:
   export:
     name: Export (${{ matrix.export }})
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -139,9 +140,7 @@ jobs:
             --include "*.release.*"
 
       - name: Import project assets
-        run: |
-          cd ${{ env.PROJECT_PATH }}
-          godot --headless --import || true
+        run: python3 scripts/ci_godot_import.py "${{ env.PROJECT_PATH }}" --timeout 300 --verbose
 
       - name: Export build
         run: |
@@ -172,6 +171,7 @@ jobs:
   release:
     name: Create Release & Deploy to R2
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     needs: export
     if: ${{ always() && !cancelled() && needs.export.result == 'success' && startsWith(github.ref, 'refs/tags/') }}
     permissions:
