@@ -1,3 +1,7 @@
+[![Godot CI & Quality Gate](https://github.com/Quaint-Studios/Reia/actions/workflows/godot_ci.yml/badge.svg?branch=master)](https://github.com/Quaint-Studios/Reia/actions/workflows/godot_ci.yml)
+[![Rust CI & Quality Gate](https://github.com/Quaint-Studios/Reia/actions/workflows/rust_ci.yml/badge.svg?branch=master)](https://github.com/Quaint-Studios/Reia/actions/workflows/rust_ci.yml)
+[![CodeQL Advanced](https://github.com/Quaint-Studios/Reia/actions/workflows/codeql.yml/badge.svg?branch=master)](https://github.com/Quaint-Studios/Reia/actions/workflows/codeql.yml)
+[![Build and Upload GDExtension](https://github.com/Quaint-Studios/Reia/actions/workflows/upload_rust.yml/badge.svg?branch=master)](https://github.com/Quaint-Studios/Reia/actions/workflows/upload_rust.yml)
 [![Godot Builder](https://github.com/Quaint-Studios/Reia/actions/workflows/godot.yml/badge.svg)](https://github.com/Quaint-Studios/Reia/actions/workflows/godot.yml)
 [![Open Collective backers and sponsors](https://img.shields.io/opencollective/all/reia?logo=opencollective)](https://opencollective.com/reia)
 
