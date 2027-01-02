@@ -30,6 +30,18 @@ impl MoveIntent {
         flags: 0,
     };
 
+    /// Constructs a `MoveIntent` from raw tick, camera-space axes, camera yaw, and flags.
+    #[must_use]
+    pub const fn new(input_tick: u32, raw_x: f32, raw_y: f32, camera_yaw: f32, flags: u8) -> Self {
+        Self {
+            input_tick,
+            raw_x,
+            raw_y,
+            camera_yaw,
+            flags,
+        }
+    }
+
     /// Returns `true` when directional axes and camera yaw are finite.
     #[must_use]
     pub fn is_finite(self) -> bool {
@@ -300,6 +312,12 @@ impl PredictionRing {
     #[must_use]
     pub fn get(&self, tick: u32) -> Option<&PredictionSample> {
         self.samples.iter().find(|sample| sample.tick == tick)
+    }
+
+    /// Returns a mutable reference to the most recently recorded prediction sample.
+    #[must_use]
+    pub fn latest_mut(&mut self) -> Option<&mut PredictionSample> {
+        self.samples.back_mut()
     }
 
     /// Discards all samples with ticks less than or equal to `ack_tick` (wraparound-safe), returning how many were dropped.

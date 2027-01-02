@@ -5,7 +5,7 @@ use std::vec::Drain;
 
 use bevy_ecs::component::Component;
 use bevy_ecs::entity::Entity;
-use bevy_ecs::query::{Has, With};
+use bevy_ecs::query::{Has, QueryItem, With};
 use bevy_ecs::resource::Resource;
 use bevy_ecs::system::{Query, Res, ResMut};
 
@@ -17,7 +17,9 @@ use crate::ecs::features::movement::shared::{
     JumpState, MoveIntent, MovementConfig, MovementError, PredictionRing, PredictionSample,
     SpeedModifiers, VelocityState, step_kinematic_movement,
 };
-use crate::ecs::features::movement::{EntityKinematics, step_entity_kinematics, tick_is_after};
+use crate::ecs::features::movement::{
+    EntityKinematics, PendingPhysicsSlides, step_entity_kinematics, tick_is_after,
+};
 
 pub const DEADBAND_METERS: f32 = 0.15;
 pub const HARD_SNAP_METERS: f32 = 1.50;
@@ -114,6 +116,35 @@ pub struct AuthoritativeCorrection {
 }
 
 impl AuthoritativeCorrection {
+    /// Constructs an authoritative correction from raw position, velocity, yaw, and floor contact.
+    #[must_use]
+    pub const fn new(
+        net_id: NetId,
+        ack_tick: u32,
+        server_pos: WorldPos,
+        vel: [f32; 3],
+        facing_yaw: f32,
+        on_floor: bool,
+    ) -> Self {
+        Self {
+            net_id,
+            ack_tick,
+            server_pos,
+            server_vel: VelocityState {
+                vx: vel[0],
+                vy: vel[1],
+                vz: vel[2],
+                facing_yaw,
+                on_floor,
+            },
+            server_jump: JumpState {
+                coyote_timer: 0.0,
+                jump_buffer_timer: 0.0,
+                jump_consumed: !on_floor,
+            },
+        }
+    }
+
     /// Returns `true` when authoritative position, velocity, and jump timers are all finite.
     #[must_use]
     pub fn is_finite(self) -> bool {
@@ -464,51 +495,49 @@ type PredictLocalRow = (
 pub fn predict_local_movement_system(
     time: Res<SimTime>,
     mut rejections: ResMut<MovementRejectionLog>,
+    mut pending_slides: ResMut<PendingPhysicsSlides>,
     mut query: Query<PredictLocalRow, With<LocalPredicted>>,
 ) {
     let dt = time.fixed_dt();
-    let ordered = collect_sorted_by_net_id(query.iter().map(|(e, id, ..)| (*id, e)));
-
+    let ordered =
+        collect_sorted_by_net_id(query.iter().map(|(entity, net_id, ..)| (*net_id, entity)));
     for (net_id, entity) in ordered {
-        let Ok((
-            _,
-            _,
-            mut pos,
-            mut vel,
-            mut jump,
-            mut intent,
-            cfg,
-            mods,
-            mut ring,
-            mut offset,
-            mut dirty,
-            dead,
-            stunned,
-        )) = query.get_mut(entity)
-        else {
-            continue;
-        };
-
-        let kinematics = EntityKinematics {
-            net_id,
-            pos: &mut pos,
-            vel: &mut vel,
-            jump: &mut jump,
-            intent: &mut intent,
-            dirty: &mut dirty,
-            blocked: dead || stunned,
-        };
-        if let Some(eff) = step_entity_kinematics(kinematics, cfg, *mods, dt, &mut rejections) {
-            ring.push(PredictionSample {
-                tick: eff.input_tick,
-                intent: eff,
-                pos: *pos,
-                vel: *vel,
-                jump: *jump,
-            });
-            if offset.as_deref_mut().is_some_and(|off| off.decay(dt)) {
-                dirty.mark(DirtySync::TRANSFORM);
-            }
+        if let Ok(mut row) = query.get_mut(entity) {
+            step_local_predicted_row(net_id, &mut row, dt, &mut rejections, &mut pending_slides);
         }
+    }
+}
+
+fn step_local_predicted_row(
+    net_id: NetId,
+    row: &mut QueryItem<'_, '_, PredictLocalRow>,
+    dt: f32,
+    rejections: &mut MovementRejectionLog,
+    pending_slides: &mut PendingPhysicsSlides,
+) {
+    let (_, _, pos, vel, jump, intent, cfg, mods, ring, offset, dirty, dead, stunned) = row;
+    let kinematics = EntityKinematics {
+        net_id,
+        pos,
+        vel,
+        jump,
+        intent,
+        dirty,
+        blocked: *dead || *stunned,
+        is_predicted: true,
+    };
+    let Some(eff) = step_entity_kinematics(kinematics, cfg, **mods, dt, rejections, pending_slides)
+    else {
+        return;
+    };
+    ring.push(PredictionSample {
+        tick: eff.input_tick,
+        intent: eff,
+        pos: **pos,
+        vel: **vel,
+        jump: **jump,
+    });
+    if offset.as_deref_mut().is_some_and(|off| off.decay(dt)) {
+        dirty.mark(DirtySync::TRANSFORM);
     }
 }

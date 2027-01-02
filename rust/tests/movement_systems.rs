@@ -11,15 +11,21 @@ use reia_backend::ecs::features::movement::client::{
     HARD_SNAP_METERS, LocalPredicted, MovementSnapshotBatch, PredictedEntityState,
     ReconciliationOffset, ReconciliationOutcome, reconcile_local_prediction,
 };
-use reia_backend::ecs::features::movement::register_movement_systems;
+use reia_backend::ecs::features::movement::lifecycle::{
+    build_movement_kernel, enqueue_client_correction, route_move_intent, spawn_movement_actor,
+};
 use reia_backend::ecs::features::movement::server::{
     AuthoritativeIntentInbox, MovementRejection, MovementRejectionLog, ServerTickCursor,
     validate_move_intent,
 };
 use reia_backend::ecs::features::movement::shared::{
-    JumpState, KnockbackCmd, MoveIntent, MovementCommand, MovementCommandQueue, MovementConfig,
-    MovementError, PredictionRing, PredictionSample, SetMovementProfileCmd, SetSpeedMultiplierCmd,
-    SpeedModifiers, VelocityState, step_kinematic_movement,
+    JumpState, KinematicCollider, KnockbackCmd, MoveIntent, MovementCommand, MovementCommandQueue,
+    MovementConfig, MovementError, PredictionRing, PredictionSample, SetMovementProfileCmd,
+    SetSpeedMultiplierCmd, SlideConfig, SlideOutput, SpeedModifiers, SweepHit, VelocityState,
+    solve_kinematic_slide, step_kinematic_movement,
+};
+use reia_backend::ecs::features::movement::{
+    SlideBodyInput, WorldSlideAdapter, WorldSlideAdapterSlot, register_movement_systems,
 };
 
 const DT: f32 = SimTime::DEFAULT_FIXED_DT;
@@ -1087,4 +1093,455 @@ fn dirty_only_snapshot_packing_sorts_by_net_id_preserves_camera_policy_and_filte
             .filter_aoi(WorldPos::new(f32::INFINITY, 0.0, 0.0), 100.0)
             .is_empty()
     );
+}
+
+struct FloorAndWallCollider {
+    floor_y: f32,
+    wall_x: f32,
+}
+
+impl KinematicCollider for FloorAndWallCollider {
+    fn sweep(&mut self, origin: [f32; 3], motion: [f32; 3], _margin: f32) -> SweepHit {
+        let mut best_t = 1.0f32;
+        let mut hit_normal: Option<[f32; 3]> = None;
+        if motion[1] < -1e-7 && origin[1] >= self.floor_y - 1e-5 {
+            let t = ((self.floor_y - origin[1]) / motion[1]).clamp(0.0, 1.0);
+            if t < best_t {
+                best_t = t;
+                hit_normal = Some([0.0, 1.0, 0.0]);
+            }
+        }
+        if motion[0] > 1e-7 && origin[0] <= self.wall_x + 1e-5 {
+            let t = ((self.wall_x - origin[0]) / motion[0]).clamp(0.0, 1.0);
+            if t < best_t {
+                best_t = t;
+                hit_normal = Some([-1.0, 0.0, 0.0]);
+            }
+        }
+        match hit_normal {
+            Some(normal) => {
+                let travel = [motion[0] * best_t, motion[1] * best_t, motion[2] * best_t];
+                let remainder = [
+                    motion[0] - travel[0],
+                    motion[1] - travel[1],
+                    motion[2] - travel[2],
+                ];
+                SweepHit {
+                    collided: true,
+                    travel,
+                    remainder,
+                    normal,
+                }
+            }
+            None => SweepHit::clear(motion),
+        }
+    }
+}
+
+struct RecordingSlideAdapter {
+    collider: FloorAndWallCollider,
+    order: std::rc::Rc<std::cell::RefCell<Vec<(NetId, bool)>>>,
+}
+
+impl WorldSlideAdapter for RecordingSlideAdapter {
+    fn slide_body(&mut self, input: SlideBodyInput, config: &SlideConfig) -> Option<SlideOutput> {
+        self.order
+            .borrow_mut()
+            .push((input.net_id, input.hard_snapped));
+        Some(solve_kinematic_slide(
+            input.origin,
+            input.velocity,
+            input.was_on_floor,
+            input.dt,
+            config,
+            &mut self.collider,
+        ))
+    }
+}
+
+#[test]
+fn physics_phase_slide_adapter_updates_pos_vel_floor_prediction_ring_and_snapshot_deterministically()
+ {
+    let log = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let mut client = make_kernel(SimMode::OnlineClient, 88);
+    client
+        .world_mut()
+        .insert_non_send(WorldSlideAdapterSlot(Box::new(RecordingSlideAdapter {
+            collider: FloorAndWallCollider {
+                floor_y: 0.0,
+                wall_x: 1.0,
+            },
+            order: std::rc::Rc::clone(&log),
+        })));
+
+    // Spawn falling local actor above floor y = 0.0 near wall x = 1.0.
+    let local = client
+        .world_mut()
+        .spawn((
+            id(1),
+            WorldPos::new(0.85, 0.05, 0.0),
+            VelocityState {
+                vx: 0.0,
+                vy: -6.0,
+                vz: 0.0,
+                facing_yaw: 0.0,
+                on_floor: false,
+            },
+            JumpState {
+                coyote_timer: 0.0,
+                jump_buffer_timer: 0.0,
+                jump_consumed: true,
+            },
+            MoveIntent::ZERO,
+            MovementConfig::human_default(),
+            SpeedModifiers::default(),
+            PredictionRing::default(),
+            ReconciliationOffset::default(),
+            DirtySync::empty(),
+            LocalPredicted,
+        ))
+        .id();
+
+    set_intent(&mut client, local, intent(1, 0.0, 0.0, 0.0, 0));
+    client.step().expect("landing tick");
+
+    let landed_pos = get::<WorldPos>(&client, local);
+    let landed_vel = get::<VelocityState>(&client, local);
+    let landed_jump = get::<JumpState>(&client, local);
+    assert_approx(landed_pos.y, 0.0, 1e-5, "landed y on floor");
+    assert!(landed_vel.on_floor, "landing must set on_floor");
+    assert_approx(landed_vel.vy, 0.0, 1e-5, "landing must zero downward vy");
+    assert_approx(
+        landed_jump.coyote_timer,
+        MovementConfig::human_default().coyote_time,
+        1e-6,
+        "landing resets coyote timer",
+    );
+    assert!(!landed_jump.jump_consumed, "landing clears jump_consumed");
+
+    // PredictionRing sample and NetOut snapshot must match post-slide state bit-exact.
+    let ring_sample = *client
+        .world()
+        .get::<PredictionRing>(local)
+        .expect("ring")
+        .get(1)
+        .expect("tick 1 sample");
+    assert_eq!(pos_bits(ring_sample.pos), pos_bits(landed_pos));
+    assert_eq!(vel_bits(ring_sample.vel), vel_bits(landed_vel));
+    assert_eq!(ring_sample.jump, landed_jump);
+
+    let snap = client.world().resource::<MovementSnapshotBatch>();
+    assert_eq!(snap.net_ids, vec![id(1).to_ffi()]);
+    assert_approx(snap.positions[0][1], 0.0, 1e-5, "snapshot y");
+    assert_ne!(
+        snap.state_flags[0] & MovementSnapshotBatch::STATE_ON_FLOOR,
+        0
+    );
+
+    // Walk into wall at x = 1.0 and verify wall clamping + hard_snapped propagation.
+    client
+        .world_mut()
+        .get_mut::<ReconciliationOffset>(local)
+        .expect("offset")
+        .hard_snapped = true;
+    for tick in 2..=12u32 {
+        set_intent(&mut client, local, intent(tick, 1.0, 0.0, 0.0, 0));
+        client.step().expect("wall slide tick");
+    }
+    let wall_pos = get::<WorldPos>(&client, local);
+    let wall_vel = get::<VelocityState>(&client, local);
+    assert!(
+        wall_pos.x <= 1.0 + 1e-5,
+        "wall clamps x, got {}",
+        wall_pos.x
+    );
+    assert_approx(wall_vel.vx, 0.0, 1e-5, "wall zeroes vx");
+    let wall_sample = *client
+        .world()
+        .get::<PredictionRing>(local)
+        .expect("ring")
+        .get(12)
+        .expect("tick 12 sample");
+    assert_eq!(pos_bits(wall_sample.pos), pos_bits(wall_pos));
+    assert_eq!(log.borrow()[1], (id(1), true));
+    assert_eq!(log.borrow()[2], (id(1), false));
+
+    // Standalone mode iterates pending physics slides strictly sorted by NetId.
+    let order_log = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let mut server = make_kernel(SimMode::Standalone, 99);
+    server
+        .world_mut()
+        .insert_non_send(WorldSlideAdapterSlot(Box::new(RecordingSlideAdapter {
+            collider: FloorAndWallCollider {
+                floor_y: 0.0,
+                wall_x: 10.0,
+            },
+            order: std::rc::Rc::clone(&order_log),
+        })));
+    spawn_server_actor(&mut server, id(30), WorldPos::ZERO);
+    spawn_server_actor(&mut server, id(10), WorldPos::ZERO);
+    spawn_server_actor(&mut server, id(20), WorldPos::ZERO);
+    server.step().expect("sorted physics slide tick");
+    let ids: Vec<NetId> = order_log.borrow().iter().map(|(nid, _)| *nid).collect();
+    assert_eq!(ids, vec![id(10), id(20), id(30)]);
+}
+
+struct RampAndWallCollider;
+
+impl KinematicCollider for RampAndWallCollider {
+    fn sweep(&mut self, origin: [f32; 3], motion: [f32; 3], _margin: f32) -> SweepHit {
+        let sin30 = 0.5f32;
+        let cos30 = 3.0f32.sqrt() * 0.5;
+        let planes = [
+            ([0.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
+            ([0.5, 0.0, 0.0], [-sin30, cos30, 0.0]),
+            ([2.0, 0.0, 0.0], [-1.0, 0.0, 0.0]),
+        ];
+        let mut best_t = 1.0f32;
+        let mut hit_normal: Option<[f32; 3]> = None;
+        for (p0, n) in planes {
+            let denom = motion[0] * n[0] + motion[1] * n[1] + motion[2] * n[2];
+            if denom < -1e-7 {
+                let dist = (origin[0] - p0[0]) * n[0]
+                    + (origin[1] - p0[1]) * n[1]
+                    + (origin[2] - p0[2]) * n[2];
+                if dist >= -1e-4 {
+                    let t = dist.max(0.0) / -denom;
+                    if t < best_t {
+                        best_t = t;
+                        hit_normal = Some(n);
+                    }
+                }
+            }
+        }
+        match hit_normal {
+            Some(normal) => {
+                let travel = [motion[0] * best_t, motion[1] * best_t, motion[2] * best_t];
+                let remainder = [
+                    motion[0] - travel[0],
+                    motion[1] - travel[1],
+                    motion[2] - travel[2],
+                ];
+                SweepHit {
+                    collided: true,
+                    travel,
+                    remainder,
+                    normal,
+                }
+            }
+            None => SweepHit::clear(motion),
+        }
+    }
+}
+
+struct RampWallSlideAdapter;
+
+impl WorldSlideAdapter for RampWallSlideAdapter {
+    fn slide_body(&mut self, input: SlideBodyInput, config: &SlideConfig) -> Option<SlideOutput> {
+        let mut collider = RampAndWallCollider;
+        Some(solve_kinematic_slide(
+            input.origin,
+            input.velocity,
+            input.was_on_floor,
+            input.dt,
+            config,
+            &mut collider,
+        ))
+    }
+}
+
+#[test]
+fn client_server_slide_parity_on_ramp_and_wall_has_zero_false_snaps_and_guards_remote_corrections()
+{
+    let mut server = build_movement_kernel(
+        SimMode::DedicatedServer,
+        77,
+        DT,
+        SlideConfig::default(),
+        Box::new(RampWallSlideAdapter),
+    )
+    .expect("server kernel");
+    let mut client = build_movement_kernel(
+        SimMode::OnlineClient,
+        77,
+        DT,
+        SlideConfig::default(),
+        Box::new(RampWallSlideAdapter),
+    )
+    .expect("client kernel");
+
+    // Verify lossless NetId::from_ffi contract (0 rejected, negative i64 bit-casts cleanly).
+    assert!(NetId::from_ffi(0).is_none());
+    assert_eq!(NetId::from_ffi(-1), NetId::new(u64::MAX));
+
+    let player_id = id(7);
+    let remote_id = id(8);
+    let cfg = MovementConfig::human_default();
+    let srv_ent = spawn_movement_actor(
+        server.world_mut(),
+        SimMode::DedicatedServer,
+        player_id,
+        WorldPos::ZERO,
+        cfg,
+        false,
+    );
+    let cli_ent = spawn_movement_actor(
+        client.world_mut(),
+        SimMode::OnlineClient,
+        player_id,
+        WorldPos::ZERO,
+        cfg,
+        true,
+    );
+    let remote_ent = spawn_movement_actor(
+        client.world_mut(),
+        SimMode::OnlineClient,
+        remote_id,
+        WorldPos::new(1.0, 0.0, 0.0),
+        cfg,
+        false,
+    );
+
+    // Remote actors in OnlineClient must reject corrections instead of enqueueing orphan data.
+    let remote_corr =
+        AuthoritativeCorrection::new(remote_id, 1, WorldPos::ZERO, [0.0; 3], 0.0, true);
+    assert!(!enqueue_client_correction(
+        client.world_mut(),
+        remote_ent,
+        remote_corr
+    ));
+    assert!(
+        client
+            .world()
+            .resource::<ClientCorrectionInbox>()
+            .is_empty()
+    );
+
+    let mut peak_y = 0.0f32;
+    let mut wall_z_delta = 0.0f32;
+    let mut z_at_wall_start = 0.0f32;
+    for tick in 1..=90u32 {
+        let (rx, ry) = if tick <= 35 {
+            (1.0, 0.0) // Walk right onto and up the 30-deg ramp.
+        } else if tick <= 55 {
+            (0.7, 0.7) // Push diagonally into x = 2.0 wall while sliding along -Z.
+        } else {
+            (-1.0, 0.0) // Descend 30-deg ramp back to flat floor via downhill floor snap.
+        };
+        let cmd = intent(tick, rx, ry, 0.0, 0);
+        assert!(route_move_intent(
+            server.world_mut(),
+            SimMode::DedicatedServer,
+            player_id,
+            srv_ent,
+            cmd,
+        ));
+        assert!(route_move_intent(
+            client.world_mut(),
+            SimMode::OnlineClient,
+            player_id,
+            cli_ent,
+            cmd,
+        ));
+        server.step().expect("server step");
+        client.step().expect("client step");
+
+        let srv_pos = get::<WorldPos>(&server, srv_ent);
+        let cli_pos = get::<WorldPos>(&client, cli_ent);
+        let srv_vel = get::<VelocityState>(&server, srv_ent);
+        let cli_vel = get::<VelocityState>(&client, cli_ent);
+        assert_eq!(
+            pos_bits(cli_pos),
+            pos_bits(srv_pos),
+            "pos parity tick {tick}"
+        );
+        assert_eq!(
+            vel_bits(cli_vel),
+            vel_bits(srv_vel),
+            "vel parity tick {tick}"
+        );
+        assert!(cli_vel.on_floor, "actor stays grounded at tick {tick}");
+        assert!(cli_pos.x <= 2.0 + 1e-4, "wall clamps x at tick {tick}");
+        peak_y = peak_y.max(cli_pos.y);
+        if tick == 36 {
+            z_at_wall_start = cli_pos.z;
+        }
+        if tick == 55 {
+            wall_z_delta = (cli_pos.z - z_at_wall_start).abs();
+        }
+
+        let corr = AuthoritativeCorrection::new(
+            player_id,
+            tick,
+            srv_pos,
+            [srv_vel.vx, srv_vel.vy, srv_vel.vz],
+            srv_vel.facing_yaw,
+            srv_vel.on_floor,
+        );
+        assert!(enqueue_client_correction(client.world_mut(), cli_ent, corr));
+    }
+    // Step one more tick so ack_tick = 90 reconciles in NetIn.
+    assert!(route_move_intent(
+        client.world_mut(),
+        SimMode::OnlineClient,
+        player_id,
+        cli_ent,
+        intent(91, 0.0, 0.0, 0.0, 0),
+    ));
+    client.step().expect("final ack step");
+
+    assert!(peak_y > 0.75, "climbed 30-deg ramp, got peak_y={peak_y}");
+    assert!(wall_z_delta > 0.5, "slid along wall, got dz={wall_z_delta}");
+    assert_approx(
+        get::<WorldPos>(&client, cli_ent).y,
+        0.0,
+        1e-4,
+        "returned to flat floor",
+    );
+
+    let stats = client.world().resource::<ClientReconciliationStats>();
+    assert_eq!(stats.deadband_count, 90);
+    assert_eq!(stats.drift_count, 0);
+    assert_eq!(stats.hard_snap_count, 0);
+    assert_eq!(stats.stale_count, 0);
+    assert_eq!(
+        stats.last_outcome_for(player_id),
+        Some(ReconciliationOutcome::DeadbandIgnored)
+    );
+
+    // Authoritative Standalone actor carrying a stale PredictionRing must never have it overwritten.
+    let mut standalone = build_movement_kernel(
+        SimMode::Standalone,
+        55,
+        DT,
+        SlideConfig::default(),
+        Box::new(RampWallSlideAdapter),
+    )
+    .expect("standalone kernel");
+    let actor = spawn_movement_actor(
+        standalone.world_mut(),
+        SimMode::Standalone,
+        id(42),
+        WorldPos::new(0.0, 0.25, 0.0),
+        cfg,
+        false,
+    );
+    let mut stale_ring = PredictionRing::default();
+    let sentinel = PredictionSample {
+        tick: 99,
+        intent: intent(99, 0.0, 0.0, 0.0, 0),
+        pos: WorldPos::new(9.0, 9.0, 9.0),
+        vel: VelocityState::ZERO,
+        jump: JumpState::default(),
+    };
+    stale_ring.push(sentinel);
+    standalone.world_mut().entity_mut(actor).insert(stale_ring);
+    standalone.step().expect("standalone physics step");
+    let after = *standalone
+        .world()
+        .get::<PredictionRing>(actor)
+        .expect("ring")
+        .get(99)
+        .expect("sentinel sample");
+    assert_eq!(after, sentinel);
 }

@@ -16,7 +16,9 @@ use crate::ecs::features::movement::shared::{
     JumpState, MoveIntent, MovementCommand, MovementCommandQueue, MovementConfig, MovementError,
     SpeedModifiers, VelocityState, apply_knockback,
 };
-use crate::ecs::features::movement::{EntityKinematics, step_entity_kinematics};
+use crate::ecs::features::movement::{
+    EntityKinematics, PendingPhysicsSlides, step_entity_kinematics,
+};
 
 type CommandTargetRow = (
     Entity,
@@ -125,44 +127,43 @@ type AuthoritativeStepRow = (
 pub fn execute_authoritative_movement_system(
     time: Res<SimTime>,
     mut rejections: ResMut<MovementRejectionLog>,
+    mut pending_slides: ResMut<PendingPhysicsSlides>,
     mut query: Query<AuthoritativeStepRow>,
 ) {
     let dt = time.fixed_dt();
     let ordered =
         collect_sorted_by_net_id(query.iter().map(|(entity, net_id, ..)| (*net_id, entity)));
-
     for (net_id, entity) in ordered {
-        let Ok((
-            _,
-            _,
-            mut pos,
-            mut vel,
-            mut jump,
-            mut intent,
-            config,
-            modifiers,
-            mut dirty,
-            is_dead,
-            is_stunned,
-        )) = query.get_mut(entity)
-        else {
-            continue;
-        };
-
-        let _ = step_entity_kinematics(
-            EntityKinematics {
-                net_id,
-                pos: &mut pos,
-                vel: &mut vel,
-                jump: &mut jump,
-                intent: &mut intent,
-                dirty: &mut dirty,
-                blocked: is_dead || is_stunned,
-            },
-            config,
-            *modifiers,
-            dt,
-            &mut rejections,
-        );
+        if let Ok(mut row) = query.get_mut(entity) {
+            step_authoritative_row(net_id, &mut row, dt, &mut rejections, &mut pending_slides);
+        }
     }
+}
+
+fn step_authoritative_row(
+    net_id: NetId,
+    row: &mut bevy_ecs::query::QueryItem<'_, '_, AuthoritativeStepRow>,
+    dt: f32,
+    rejections: &mut MovementRejectionLog,
+    pending_slides: &mut PendingPhysicsSlides,
+) {
+    let (_, _, pos, vel, jump, intent, config, modifiers, dirty, is_dead, is_stunned) = row;
+    let kinematics = EntityKinematics {
+        net_id,
+        pos,
+        vel,
+        jump,
+        intent,
+        dirty,
+        blocked: *is_dead || *is_stunned,
+        is_predicted: false,
+    };
+    let _ = step_entity_kinematics(
+        kinematics,
+        config,
+        **modifiers,
+        dt,
+        rejections,
+        pending_slides,
+    );
 }

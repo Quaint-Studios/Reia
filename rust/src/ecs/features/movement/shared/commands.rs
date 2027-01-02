@@ -53,6 +53,29 @@ pub enum MovementCommand {
 }
 
 impl MovementCommand {
+    /// Constructs a `SetMovementProfile` command for `target`.
+    #[must_use]
+    pub const fn set_profile(target: NetId, config: MovementConfig) -> Self {
+        Self::SetMovementProfile(SetMovementProfileCmd { target, config })
+    }
+
+    /// Constructs a `SetSpeedMultiplier` command for `target`.
+    #[must_use]
+    pub const fn set_speed(target: NetId, multiplier: f32) -> Self {
+        Self::SetSpeedMultiplier(SetSpeedMultiplierCmd { target, multiplier })
+    }
+
+    /// Constructs a `Knockback` velocity impulse command for `target`.
+    #[must_use]
+    pub const fn knockback(target: NetId, impulse: [f32; 3]) -> Self {
+        Self::Knockback(KnockbackCmd {
+            target,
+            impulse_x: impulse[0],
+            impulse_y: impulse[1],
+            impulse_z: impulse[2],
+        })
+    }
+
     /// Returns the target entity's `NetId` for deterministic routing and sorting.
     #[must_use]
     pub const fn target(self) -> NetId {

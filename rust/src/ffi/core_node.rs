@@ -3,6 +3,7 @@ use godot::prelude::*;
 use std::sync::Arc;
 use tokio::runtime::Runtime;
 
+use crate::ffi::movement_ffi::MovementHost;
 use crate::net::client::start_quinn_client;
 use crate::net::packets::{IncomingPacket, LifecycleEvent, OutgoingPacket};
 use crate::net::server::start_quinn_server;
@@ -32,6 +33,8 @@ pub struct RustCore {
 
     // High-performance concurrent state for math
     world_state: Arc<WorldState>,
+
+    pub(crate) movement: Option<MovementHost>,
 }
 
 #[godot_api]
@@ -44,7 +47,12 @@ impl INode for RustCore {
             tx_to_net: None,
             rx_lifecycle: None,
             world_state: Arc::new(WorldState::new()),
+            movement: None,
         }
+    }
+
+    fn exit_tree(&mut self) {
+        self.movement = None;
     }
 }
 
@@ -325,5 +333,9 @@ impl RustCore {
                 }
             }
         }
+    }
+
+    pub(crate) fn host_or<T>(&mut self, alt: T, run: impl FnOnce(&mut MovementHost) -> T) -> T {
+        self.movement.as_mut().map_or(alt, run)
     }
 }
